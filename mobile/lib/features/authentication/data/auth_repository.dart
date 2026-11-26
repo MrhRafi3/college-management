@@ -1,0 +1,268 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/dio_client.dart';
+import '../../../core/network/dto/auth_dtos.dart';
+import '../../../core/storage/secure_token_storage.dart';
+
+class AuthFailure implements Exception {
+  const AuthFailure(this.message, {this.code = 'AUTH_ERROR'});
+  final String message;
+  final String code;
+
+  @override
+  String toString() => message;
+}
+
+class StudentRegistrationInput {
+  const StudentRegistrationInput({
+    required this.fullName,
+    required this.email,
+    required this.phone,
+    required this.password,
+    required this.studentIdNumber,
+    required this.programId,
+    required this.departmentId,
+    required this.sessionId,
+    required this.termId,
+    required this.batchId,
+    required this.sectionId,
+    required this.collegeIdBytes,
+    required this.collegeIdFilename,
+  });
+
+  final String fullName;
+  final String email;
+  final String phone;
+  final String password;
+  final String studentIdNumber;
+  final String programId;
+  final String departmentId;
+  final String sessionId;
+  final String termId;
+  final String batchId;
+  final String sectionId;
+  final Uint8List collegeIdBytes;
+  final String collegeIdFilename;
+}
+
+abstract interface class AuthRepository {
+  Future<UserSummaryDto?> restoreSession();
+  Future<UserSummaryDto> login({
+    required String email,
+    required String password,
+  });
+  Future<void> logout();
+  Future<AcademicCatalogDto> fetchAcademicCatalog();
+  Future<void> registerStudent(StudentRegistrationInput input);
+  Future<VerificationStatusDto> fetchVerificationStatus();
+  Future<VerificationStatusDto> resubmitVerification({
+    String? studentIdNumber,
+    Uint8List? collegeIdBytes,
+    String? filename,
+  });
+  Future<StudentAcademicOverviewDto> fetchStudentAcademicOverview();
+  Future<TeacherAssignmentsResponseDto> fetchTeacherAssignments();
+  Future<List<Map<String, dynamic>>> fetchTeacherClassRoster(String sectionId);
+}
+
+class ApiAuthRepository implements AuthRepository {
+  ApiAuthRepository(this._dio, this._tokenStorage);
+
+  final Dio _dio;
+  final SecureTokenStorage _tokenStorage;
+
+  Never _rethrowDio(DioException error) {
+    final classified = classifyDioException(error);
+    throw AuthFailure(classified.message, code: classified.code);
+  }
+
+  @override
+  Future<UserSummaryDto?> restoreSession() async {
+    try {
+      final token = await _tokenStorage.readAccessToken();
+      if (token == null || token.isEmpty) {
+        return null;
+      }
+      final res = await _dio.get<Map<String, dynamic>>('/auth/me');
+      final data = res.data?['data'] as Map<String, dynamic>?;
+      final userJson = data?['user'] as Map<String, dynamic>?;
+      if (userJson == null) {
+        return null;
+      }
+      return UserSummaryDto.fromJson(userJson);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<UserSummaryDto> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: <String, dynamic>{'email': email.trim(), 'password': password},
+      );
+      final data = res.data?['data'] as Map<String, dynamic>;
+      final parsed = AuthLoginResponseDto.fromJson(data);
+      await _tokenStorage.saveTokens(
+        accessToken: parsed.accessToken,
+        refreshToken: parsed.refreshToken,
+      );
+      return parsed.user;
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      final refreshToken = await _tokenStorage.readRefreshToken();
+      await _dio.post<void>(
+        '/auth/logout',
+        data: <String, dynamic>{
+          if (refreshToken != null && refreshToken.isNotEmpty)
+            'refreshToken': refreshToken,
+        },
+      );
+    } catch (_) {
+      // Best-effort remote logout; local token wipe always executes.
+    } finally {
+      try {
+        await _tokenStorage.clearTokens();
+      } catch (_) {
+        // Ignore platform storage teardown errors in headless environments.
+      }
+    }
+  }
+
+  @override
+  Future<AcademicCatalogDto> fetchAcademicCatalog() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/academics/catalog');
+      final data = res.data?['data'] as Map<String, dynamic>;
+      return AcademicCatalogDto.fromJson(data);
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<void> registerStudent(StudentRegistrationInput input) async {
+    try {
+      final form = FormData.fromMap(<String, dynamic>{
+        'fullName': input.fullName.trim(),
+        'email': input.email.trim(),
+        'phone': input.phone.trim(),
+        'password': input.password,
+        'studentIdNumber': input.studentIdNumber.trim(),
+        'programId': input.programId,
+        'departmentId': input.departmentId,
+        'sessionId': input.sessionId,
+        'termId': input.termId,
+        'batchId': input.batchId,
+        'sectionId': input.sectionId,
+        'collegeIdImage': MultipartFile.fromBytes(
+          input.collegeIdBytes,
+          filename: input.collegeIdFilename,
+        ),
+      });
+      await _dio.post<Map<String, dynamic>>(
+        '/auth/register/student',
+        data: form,
+      );
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<VerificationStatusDto> fetchVerificationStatus() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/verification/status');
+      final data = res.data?['data'] as Map<String, dynamic>;
+      return VerificationStatusDto.fromJson(data);
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<VerificationStatusDto> resubmitVerification({
+    String? studentIdNumber,
+    Uint8List? collegeIdBytes,
+    String? filename,
+  }) async {
+    try {
+      final form = FormData.fromMap(<String, dynamic>{
+        if (studentIdNumber != null && studentIdNumber.trim().isNotEmpty)
+          'studentIdNumber': studentIdNumber.trim(),
+        if (collegeIdBytes != null)
+          'collegeIdImage': MultipartFile.fromBytes(
+            collegeIdBytes,
+            filename: filename ?? 'college-id.png',
+          ),
+      });
+      await _dio.post<Map<String, dynamic>>(
+        '/verification/resubmit',
+        data: form,
+      );
+      return await fetchVerificationStatus();
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<StudentAcademicOverviewDto> fetchStudentAcademicOverview() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/students/me/academic');
+      final data = res.data?['data'] as Map<String, dynamic>;
+      return StudentAcademicOverviewDto.fromJson(data);
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<TeacherAssignmentsResponseDto> fetchTeacherAssignments() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/teachers/me/assignments',
+      );
+      final data = res.data?['data'] as Map<String, dynamic>;
+      return TeacherAssignmentsResponseDto.fromJson(data);
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchTeacherClassRoster(
+    String sectionId,
+  ) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/teachers/me/classes/$sectionId',
+      );
+      final data = res.data?['data'] as Map<String, dynamic>;
+      final rawStudents =
+          data['students'] as List<dynamic>? ?? const <dynamic>[];
+      return rawStudents.cast<Map<String, dynamic>>();
+    } on DioException catch (error) {
+      _rethrowDio(error);
+    }
+  }
+}
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final dio = ref.watch(dioProvider);
+  final tokenStorage = ref.watch(secureTokenStorageProvider);
+  return ApiAuthRepository(dio, tokenStorage);
+});

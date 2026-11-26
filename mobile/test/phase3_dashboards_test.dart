@@ -1,0 +1,501 @@
+import 'dart:typed_data';
+
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:saic_campus/app/app.dart';
+import 'package:saic_campus/app/router/app_router.dart';
+import 'package:saic_campus/app/theme/theme_controller.dart';
+import 'package:saic_campus/core/database/app_database.dart';
+import 'package:saic_campus/core/network/dto/academic_module_dtos.dart';
+import 'package:saic_campus/core/network/dto/auth_dtos.dart';
+import 'package:saic_campus/features/academic_modules/data/academic_modules_repository.dart';
+import 'package:saic_campus/features/authentication/data/auth_repository.dart';
+import 'package:saic_campus/features/profile/presentation/profile_screen.dart';
+
+class _Phase3TestAuthRepository implements AuthRepository {
+  _Phase3TestAuthRepository({
+    required this.isTeacher,
+    this.teacherPermissions = const <String>['routine.read', 'attendance.read'],
+    this.failOverviewOnce = false,
+  });
+
+  final bool isTeacher;
+  final List<String> teacherPermissions;
+  bool failOverviewOnce;
+
+  @override
+  Future<UserSummaryDto?> restoreSession() async => null;
+
+  @override
+  Future<UserSummaryDto> login({
+    required String email,
+    required String password,
+  }) async {
+    if (isTeacher) {
+      return UserSummaryDto(
+        id: 'teacher-1',
+        email: 'teacher@saic.edu.example',
+        fullName: 'Farhana Karim',
+        accountStatus: 'VERIFIED',
+        roles: const <String>['TEACHER'],
+        permissions: teacherPermissions,
+      );
+    }
+    return const UserSummaryDto(
+      id: 'student-1',
+      email: 'student@saic.edu.example',
+      fullName: 'Amina Rahman',
+      accountStatus: 'VERIFIED',
+      roles: <String>['STUDENT'],
+      permissions: <String>['student.profile.read', 'routine.read'],
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<AcademicCatalogDto> fetchAcademicCatalog() async {
+    return const AcademicCatalogDto(
+      programs: <AcademicNodeDto>[],
+      departments: <AcademicNodeDto>[],
+      sessions: <AcademicNodeDto>[],
+      terms: <AcademicNodeDto>[],
+      batches: <AcademicNodeDto>[],
+      sections: <AcademicNodeDto>[],
+    );
+  }
+
+  @override
+  Future<void> registerStudent(StudentRegistrationInput input) async {}
+
+  @override
+  Future<VerificationStatusDto> fetchVerificationStatus() async {
+    return const VerificationStatusDto(accountStatus: 'VERIFIED');
+  }
+
+  @override
+  Future<VerificationStatusDto> resubmitVerification({
+    String? studentIdNumber,
+    Uint8List? collegeIdBytes,
+    String? filename,
+  }) async {
+    return const VerificationStatusDto(accountStatus: 'PENDING_VERIFICATION');
+  }
+
+  @override
+  Future<StudentAcademicOverviewDto> fetchStudentAcademicOverview() async {
+    if (failOverviewOnce) {
+      failOverviewOnce = false;
+      throw const AuthFailure('Temporary network error');
+    }
+    return const StudentAcademicOverviewDto(
+      studentIdNumber: 'SAIC-CST-2501',
+      verifiedStudentIdNumber: 'SAIC-CST-2501',
+      programName: 'Diploma in Engineering',
+      departmentName: 'Computer Science & Technology',
+      sessionName: '2025-26',
+      termName: '1st Semester',
+      batchName: 'CST-25',
+      sectionName: 'Section A',
+      subjectOfferings: <StudentSubjectOfferingDto>[
+        StudentSubjectOfferingDto(
+          id: 'off-1',
+          subjectCode: 'CST-101',
+          subjectName: 'Computer Fundamentals',
+          creditHours: 3,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<TeacherAssignmentsResponseDto> fetchTeacherAssignments() async {
+    return const TeacherAssignmentsResponseDto(
+      designation: 'Lecturer',
+      departmentName: 'Computer Science & Technology',
+      assignments: <TeacherAssignmentItemDto>[
+        TeacherAssignmentItemDto(
+          id: 'assign-1',
+          sectionId: 'sec-1',
+          sectionName: 'Section A',
+          batchName: 'CST-25',
+          subjectCode: 'CST-101',
+          subjectName: 'Computer Fundamentals',
+          termName: '1st Semester',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchTeacherClassRoster(
+    String sectionId,
+  ) async {
+    return <Map<String, dynamic>>[
+      <String, dynamic>{
+        'enrollmentId': 'enr-1',
+        'studentProfileId': 'prof-1',
+        'studentIdNumber': 'SAIC-CST-2501',
+        'fullName': 'Amina Rahman',
+      },
+    ];
+  }
+}
+
+class _EmptyAcademicModulesRepository implements AcademicModulesRepository {
+  @override
+  Future<List<StudyMaterialDto>> fetchTeacherMaterials({
+    String? subjectOfferingId,
+  }) async => const <StudyMaterialDto>[];
+
+  @override
+  Future<void> uploadTeacherMaterial({
+    required String subjectOfferingId,
+    required String title,
+    String? description,
+    required String status,
+    required Uint8List fileBytes,
+    required String filename,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {}
+
+  @override
+  Future<void> updateTeacherMaterialStatus({
+    required String materialId,
+    required String status,
+  }) async {}
+
+  @override
+  Future<Map<String, dynamic>> fetchExamDetail(String examId) async =>
+      <String, dynamic>{};
+
+  @override
+  Future<Map<String, dynamic>> fetchMaterialDownload(String materialId) async =>
+      <String, dynamic>{'url': 'http://localhost/download'};
+
+  @override
+  Future<List<StudentAssignmentDto>> fetchStudentAssignments() async =>
+      const <StudentAssignmentDto>[];
+
+  @override
+  Future<StudentAttendanceSummaryDto> fetchStudentAttendance() async =>
+      const StudentAttendanceSummaryDto(
+        totalSessions: 0,
+        attendedSessions: 0,
+        percentage: 0,
+        subjects: <StudentSubjectAttendanceDto>[],
+        recentRecords: <Map<String, dynamic>>[],
+      );
+
+  @override
+  Future<List<StudyMaterialDto>> fetchStudentMaterials({
+    String? subjectOfferingId,
+  }) async => const <StudyMaterialDto>[];
+
+  @override
+  Future<List<NoticeDto>> fetchStudentNotices() async => const <NoticeDto>[];
+
+  @override
+  Future<List<StudentExamResultDto>> fetchStudentResults() async =>
+      const <StudentExamResultDto>[];
+
+  @override
+  Future<List<RoutineEntryDto>> fetchStudentRoutine() async =>
+      const <RoutineEntryDto>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchTeacherAssignments() async =>
+      const <Map<String, dynamic>>[];
+
+  @override
+  Future<void> createTeacherAssignment({
+    required String subjectOfferingId,
+    required String title,
+    required String instructions,
+    required String dueAtUtc,
+    required num maxMarks,
+    String status = 'PUBLISHED',
+    Uint8List? fileBytes,
+    String? filename,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {}
+
+  @override
+  Future<void> publishTeacherAssignment(String assignmentId) async {}
+
+  @override
+  Future<void> archiveTeacherAssignment(String assignmentId) async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchTeacherAssignmentSubmissions(
+    String assignmentId,
+  ) async => const <Map<String, dynamic>>[];
+
+  @override
+  Future<void> gradeTeacherSubmission({
+    required String submissionId,
+    required num marksAwarded,
+    String? feedback,
+  }) async {}
+
+  @override
+  Future<Map<String, dynamic>> fetchSubmissionDownload(
+    String submissionId,
+  ) async => <String, dynamic>{'downloadUrl': '/api/v1/storage/download'};
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchTeacherExams() async =>
+      const <Map<String, dynamic>>[];
+
+  @override
+  Future<List<NoticeDto>> fetchTeacherNotices() async => const <NoticeDto>[];
+
+  @override
+  Future<List<RoutineEntryDto>> fetchTeacherRoutine() async =>
+      const <RoutineEntryDto>[];
+
+  @override
+  Future<void> submitExamMarks({
+    required String examId,
+    required List<Map<String, dynamic>> marks,
+  }) async {}
+
+  @override
+  Future<void> submitStudentAssignment({
+    required String assignmentId,
+    String? textContent,
+    Uint8List? fileBytes,
+    String? filename,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {}
+
+  @override
+  Future<void> submitTeacherAttendance({
+    required String subjectOfferingId,
+    required String sessionDate,
+    required List<Map<String, dynamic>> records,
+    String? notes,
+  }) async {}
+}
+
+Future<ProviderContainer> _bootAndLogin(
+  WidgetTester tester,
+  _Phase3TestAuthRepository repo, {
+  Size viewportSize = const Size(390, 844),
+}) async {
+  tester.view.physicalSize = viewportSize;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final memoryDb = AppDatabase(NativeDatabase.memory());
+  addTearDown(memoryDb.close);
+
+  final container = ProviderContainer(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(memoryDb),
+      authRepositoryProvider.overrideWithValue(repo),
+      academicModulesRepositoryProvider.overrideWithValue(
+        _EmptyAcademicModulesRepository(),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: const SaicCampusApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  final fields = find.byType(TextField);
+  await tester.enterText(fields.at(0), 'user@saic.edu.example');
+  await tester.enterText(fields.at(1), 'Password123!');
+  await tester.tap(find.byType(FilledButton));
+  await tester.pumpAndSettle();
+
+  return container;
+}
+
+void main() {
+  testWidgets(
+    'Student shell supports 5 tabs, real enrolled subjects, error retry, Bangla l10n, and dark theme',
+    (tester) async {
+      final container = await _bootAndLogin(
+        tester,
+        _Phase3TestAuthRepository(isTeacher: false, failOverviewOnce: true),
+      );
+
+      // Error state appears cleanly and Retry recovers real academic data
+      expect(find.text('Temporary network error'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Diploma in Engineering'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('CST-101 — Computer Fundamentals'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.textContaining('CST-101 — Computer Fundamentals'),
+        findsOneWidget,
+      );
+
+      // NavigationBar displays all 5 student destinations
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Routine'), findsWidgets);
+      expect(find.text('Materials'), findsWidgets);
+      expect(find.text('Notices'), findsWidgets);
+      expect(find.text('Profile'), findsWidgets);
+
+      // Cross-role route guard prevents verified student from navigating to /teacher
+      container.read(appRouterProvider).go('/teacher');
+      await tester.pumpAndSettle();
+      expect(find.text('Student Portal'), findsOneWidget);
+
+      // Navigate to Routine tab -> shows empty Phase 4 notice & enrolled subject
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Routine'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No Routine Published Yet'), findsOneWidget);
+
+      // Navigate to Study Materials tab -> shows subject chip & Phase 5 empty state
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Materials'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No Study Materials Yet'), findsWidgets);
+      expect(find.text('CST-101'), findsOneWidget);
+
+      // Navigate to Notices tab
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Notices'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No Notices Published'), findsOneWidget);
+
+      // Navigate to Profile tab -> verify privacy notice, Bangla switch, and Dark mode switch
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Profile'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Diploma in Engineering'), findsOneWidget);
+      expect(
+        find.textContaining('College ID documents remain strictly private'),
+        findsOneWidget,
+      );
+
+      final profileScrollable = find.descendant(
+        of: find.byType(ProfileScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(profileScrollable, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('বাংলা'));
+      await tester.pumpAndSettle();
+      expect(find.text('অ্যাকাউন্ট সেটিংস'), findsOneWidget);
+
+      await tester.drag(profileScrollable, const Offset(0, -150));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('গাঢ়'));
+      await tester.pumpAndSettle();
+      expect(container.read(themeControllerProvider), ThemeMode.dark);
+    },
+  );
+
+  testWidgets(
+    'Teacher shell routes to 4 tabs, enforces student route guard, and shows class roster',
+    (tester) async {
+      final container = await _bootAndLogin(
+        tester,
+        _Phase3TestAuthRepository(isTeacher: true),
+      );
+
+      expect(find.text('Teacher Portal'), findsOneWidget);
+      expect(find.text('Assigned Sections'), findsOneWidget);
+      expect(find.text('Assigned Subjects'), findsOneWidget);
+
+      // Cross-role route guard prevents verified teacher from navigating to /student
+      container.read(appRouterProvider).go('/student');
+      await tester.pumpAndSettle();
+      expect(find.text('Teacher Portal'), findsOneWidget);
+
+      // Navigate to My Classes tab and inspect assigned class roster
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('My Classes'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('My Assigned Classes'), findsOneWidget);
+
+      await tester.tap(find.textContaining('CST-101 — Computer Fundamentals'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Class Roster & Details'), findsOneWidget);
+      expect(find.text('Verified Students: 1'), findsOneWidget);
+      expect(find.text('Amina Rahman'), findsOneWidget);
+      expect(find.text('SAIC-CST-2501'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Teacher lacking attendance.read sees safe permission notice when opening roster',
+    (tester) async {
+      await _bootAndLogin(
+        tester,
+        _Phase3TestAuthRepository(
+          isTeacher: true,
+          teacherPermissions: const <String>['routine.read'],
+        ),
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('My Classes'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('CST-101 — Computer Fundamentals'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('attendance.read'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RoleShellScaffold adapts to NavigationRail on tablet width (>= 720dp)',
+    (tester) async {
+      await _bootAndLogin(
+        tester,
+        _Phase3TestAuthRepository(isTeacher: false),
+        viewportSize: const Size(840, 800),
+      );
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+    },
+  );
+}

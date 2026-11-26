@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/*
+ * Neutral placeholder design tokens pending official SAIC brand assets (SRS §10.1, D-14).
+ * Do not claim these placeholder tokens represent approved institutional branding.
+ */
+:root {
+  --saic-surface: #ffffff;
+  --saic-surface-muted: #f8fafc;
+  --saic-surface-subtle: #f1f5f9;
+  --saic-border: #e2e8f0;
+  --saic-border-strong: #cbd5e1;
+  --saic-ink: #0f172a;
+  --saic-ink-muted: #475569;
+  --saic-accent: #334155;
+  --saic-accent-ink: #ffffff;
+}
+
+body {
+  background-color: var(--saic-surface-muted);
+  color: var(--saic-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--saic-accent);
+  outline-offset: 2px;
+}

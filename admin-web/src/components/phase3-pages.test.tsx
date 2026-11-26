@@ -1,0 +1,473 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import HomePage from '../app/page';
+import RoutinePage from '../app/routine/page';
+import StudentsPage from '../app/students/page';
+import VerificationsPage from '../app/verifications/page';
+import { AdminShell } from './admin-shell';
+
+const pushMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
+  usePathname: () => '/',
+}));
+
+describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    pushMock.mockReset();
+  });
+
+  it('AdminShell renders full Phase 3 navigation links and filters by auth/me permissions', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/auth/me')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              user: {
+                id: 'adm-1',
+                email: 'verifier@saic.edu.example',
+                phone: null,
+                fullName: 'Verification Officer',
+                accountStatus: 'VERIFIED',
+                roles: ['ADMIN'],
+                permissions: ['student.verify'],
+                createdAt: '2026-11-26T00:00:00.000Z',
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(
+      <AdminShell>
+        <div>Body</div>
+      </AdminShell>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification Officer')).toBeInTheDocument();
+    });
+
+    // Permitted links remain visible
+    expect(screen.getByRole('link', { name: /Students/i })).toHaveAttribute('href', '/students');
+    expect(screen.getByRole('link', { name: /Verification Queue/i })).toHaveAttribute(
+      'href',
+      '/verifications',
+    );
+    expect(screen.getByRole('link', { name: /Routine/i })).toHaveAttribute('href', '/routine');
+    expect(screen.getByRole('link', { name: /Notices/i })).toHaveAttribute('href', '/notices');
+
+    // Unpermitted management links are hidden when user lacks teacher.manage & academic.structure.manage
+    expect(screen.queryByRole('link', { name: /^Teachers/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Academics/i })).not.toBeInTheDocument();
+  });
+
+  it('HomePage renders real summary metrics and recent audit events when authenticated', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/auth/me')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              user: {
+                id: 'sa-1',
+                email: 'admin@saic.edu.example',
+                phone: null,
+                fullName: 'System Admin',
+                accountStatus: 'VERIFIED',
+                roles: ['SUPER_ADMIN'],
+                permissions: [
+                  'student.verify',
+                  'teacher.manage',
+                  'academic.structure.manage',
+                  'audit.read',
+                ],
+                createdAt: '2026-11-26T00:00:00.000Z',
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/proxy/admin/students')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              items: [],
+              pagination: { page: 1, limit: 1, total: 42, totalPages: 42 },
+              summary: {
+                total: 42,
+                verified: 35,
+                pendingVerification: 5,
+                underReview: 1,
+                rejected: 1,
+                restricted: 0,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/proxy/admin/teachers')) {
+        return new Response(
+          JSON.stringify({ success: true, data: [{ id: 't-1' }, { id: 't-2' }] }),
+          {
+            status: 200,
+          },
+        );
+      }
+      if (url.startsWith('/api/proxy/admin/academics/overview')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              institution: null,
+              programs: [
+                { id: 'p1', code: 'DIPL', name: 'Diploma', degreeLevel: 'DIPLOMA', isActive: true },
+              ],
+              departments: [
+                { id: 'd1', programId: 'p1', code: 'CST', name: 'CST', isActive: true },
+              ],
+              sessions: [],
+              terms: [],
+              batches: [],
+              sections: [],
+              subjects: [],
+              offerings: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/proxy/admin/audit-logs')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: 'aud-1',
+                actorUserId: 'sa-1',
+                action: 'STUDENT_VERIFICATION_APPROVED',
+                entityType: 'verification_request',
+                entityId: 'vr-1',
+                createdAt: '2026-11-26T12:00:00.000Z',
+                actor: { id: 'sa-1', email: 'admin@saic.edu.example', fullName: 'System Admin' },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/health')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              status: 'ok',
+              database: 'up',
+              timestampUtc: '2026-11-26T12:00:00.000Z',
+              storageDriver: 'local',
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<HomePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('42')).toBeInTheDocument();
+    });
+    expect(screen.getByText('35 verified • 1 rejected')).toBeInTheDocument();
+    expect(screen.getByText('STUDENT_VERIFICATION_APPROVED')).toBeInTheDocument();
+    expect(screen.getByText('Open Notice Board')).toBeInTheDocument();
+  });
+
+  it('StudentsPage loads paginated directory, supports profile inspection, and displays 403 errors cleanly', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/admin/academics/overview')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              institution: null,
+              programs: [],
+              departments: [
+                {
+                  id: 'd1',
+                  programId: 'p1',
+                  code: 'CST',
+                  name: 'Computer Science',
+                  isActive: true,
+                },
+              ],
+              sessions: [],
+              terms: [],
+              batches: [],
+              sections: [],
+              subjects: [],
+              offerings: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/proxy/admin/students')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              items: [
+                {
+                  profileId: 'prof-1',
+                  userId: 'u-1',
+                  fullName: 'Tariqul Islam',
+                  email: 'tariq@saic.edu.example',
+                  phone: '+8801700000001',
+                  accountStatus: 'VERIFIED',
+                  isActive: true,
+                  studentIdNumber: 'SAIC-CST-2509',
+                  verifiedStudentIdNumber: 'SAIC-CST-2509',
+                  createdAt: '2026-11-26T00:00:00.000Z',
+                  program: { id: 'p1', code: 'DIPL', name: 'Diploma Engineering' },
+                  department: { id: 'd1', code: 'CST', name: 'Computer Science' },
+                  session: { id: 's1', code: '2025-26', name: '2025-26' },
+                  term: { id: 't1', name: '1st Semester' },
+                  batch: { id: 'b1', code: 'CST-25', name: 'CST-25' },
+                  section: { id: 'sec1', code: 'A', name: 'Section A' },
+                  latestVerification: null,
+                },
+              ],
+              pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+              summary: {
+                total: 1,
+                verified: 1,
+                pendingVerification: 0,
+                underReview: 0,
+                rejected: 0,
+                restricted: 0,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<StudentsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Profile' }));
+    expect(screen.getByText('Diploma Engineering')).toBeInTheDocument();
+  });
+
+  it('VerificationsPage opens confirmation dialog before approving student submission', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith('/approve')) {
+        return new Response(JSON.stringify({ success: true, data: { status: 'VERIFIED' } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/admin/verifications/req-1')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'req-1',
+              status: 'PENDING_VERIFICATION',
+              attemptNumber: 1,
+              submittedStudentIdNumber: 'SAIC-2026-001',
+              submittedAtUtc: '2026-11-26T12:00:00.000Z',
+              reviewedAtUtc: null,
+              rejectionReason: null,
+              reviewNotes: null,
+              hasDuplicateConflict: false,
+              collegeIdSignedUrl: '/api/v1/storage/download?key=college_id%2Fid.png',
+              student: {
+                profileId: 'prof-1',
+                userId: 'user-1',
+                fullName: 'Nadia Islam',
+                email: 'nadia@saic.edu.example',
+                phone: '+8801711111112',
+                accountStatus: 'PENDING_VERIFICATION',
+                program: { id: 'p1', code: 'DIPL', name: 'Diploma' },
+                department: { id: 'd1', code: 'CST', name: 'CST' },
+                session: { id: 's1', code: '2025-26', name: '2025-26' },
+                term: { id: 't1', name: '1st Semester' },
+                batch: { id: 'b1', code: 'CST-25', name: 'CST-25' },
+                section: { id: 'sec1', code: 'A', name: 'Section A' },
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: [
+            {
+              id: 'req-1',
+              status: 'PENDING_VERIFICATION',
+              attemptNumber: 1,
+              submittedStudentIdNumber: 'SAIC-2026-001',
+              submittedAtUtc: '2026-11-26T12:00:00.000Z',
+              reviewedAtUtc: null,
+              rejectionReason: null,
+              hasDuplicateConflict: false,
+              student: {
+                profileId: 'prof-1',
+                userId: 'user-1',
+                fullName: 'Nadia Islam',
+                email: 'nadia@saic.edu.example',
+                phone: '+8801711111112',
+                accountStatus: 'PENDING_VERIFICATION',
+                program: { id: 'p1', code: 'DIPL', name: 'Diploma' },
+                department: { id: 'd1', code: 'CST', name: 'CST' },
+                session: { id: 's1', code: '2025-26', name: '2025-26' },
+                term: { id: 't1', name: '1st Semester' },
+                batch: { id: 'b1', code: 'CST-25', name: 'CST-25' },
+                section: { id: 'sec1', code: 'A', name: 'Section A' },
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+
+    render(<VerificationsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nadia Islam')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Approve Student' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Student' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Confirm Student Verification');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Approval' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/proxy/admin/verifications/req-1/approve',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+  });
+
+  it('RoutinePage renders real cohort filter dropdowns and empty state', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/admin/teachers')) {
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      }
+      if (url.startsWith('/api/proxy/admin/routine')) {
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      }
+      if (url.startsWith('/api/proxy/admin/academics/overview')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              institution: null,
+              programs: [
+                { id: 'p1', code: 'DIPL', name: 'Diploma', degreeLevel: 'DIPLOMA', isActive: true },
+              ],
+              departments: [
+                { id: 'd1', programId: 'p1', code: 'CST', name: 'CST', isActive: true },
+              ],
+              sessions: [
+                { id: 's1', code: '2025-26', name: '2025-26', isCurrent: true, isActive: true },
+              ],
+              terms: [
+                {
+                  id: 't1',
+                  sessionId: 's1',
+                  name: '1st Semester',
+                  sequenceOrder: 1,
+                  isActive: true,
+                },
+              ],
+              batches: [
+                {
+                  id: 'b1',
+                  departmentId: 'd1',
+                  sessionId: 's1',
+                  code: 'CST-25',
+                  name: 'CST-25',
+                  isActive: true,
+                },
+              ],
+              sections: [
+                { id: 'sec1', batchId: 'b1', code: 'A', name: 'Section A', isActive: true },
+              ],
+              subjects: [],
+              offerings: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<RoutinePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('No Routine Slots Found')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Program')).toHaveValue('p1');
+    expect(screen.getByText('DIPL')).toBeInTheDocument();
+  });
+});

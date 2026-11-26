@@ -1,0 +1,311 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme/saic_tokens.dart';
+import '../../../core/network/dto/academic_module_dtos.dart';
+import '../../../core/widgets/saic_cards.dart';
+import '../../../core/widgets/saic_states.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../academic_modules/data/academic_modules_repository.dart';
+import '../../academic_modules/presentation/document_file_picker.dart';
+import '../../authentication/application/auth_controller.dart';
+
+final studentAssignmentsProvider = FutureProvider<List<StudentAssignmentDto>>((
+  ref,
+) async {
+  ref.watch(authControllerProvider.select((s) => s.user?.id));
+  return ref.read(academicModulesRepositoryProvider).fetchStudentAssignments();
+}, retry: (retryCount, error) => null);
+
+class StudentAssignmentsScreen extends ConsumerWidget {
+  const StudentAssignmentsScreen({super.key});
+
+  Future<void> _openSubmitDialog(
+    BuildContext context,
+    WidgetRef ref,
+    StudentAssignmentDto assignment,
+    AppLocalizations l10n,
+  ) async {
+    final textController = TextEditingController(
+      text: assignment.mySubmission?.textContent ?? '',
+    );
+    PickedAcademicDocument? pickedFile;
+    String? errorText;
+    bool uploading = false;
+    double? progress;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !uploading,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(assignment.title),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: textController,
+                  enabled: !uploading,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'Write your answer / submission notes...',
+                  ),
+                ),
+                const SizedBox(height: SaicSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: uploading
+                            ? null
+                            : () async {
+                                setDlgState(() => errorText = null);
+                                try {
+                                  final doc = await ref.read(
+                                    academicDocumentPickerProvider,
+                                  )();
+                                  if (doc != null) {
+                                    setDlgState(() => pickedFile = doc);
+                                  }
+                                } catch (err) {
+                                  setDlgState(() => errorText = err.toString());
+                                }
+                              },
+                        icon: const Icon(Icons.attach_file, size: 16),
+                        label: Text(
+                          pickedFile == null
+                              ? l10n.attachFileButton
+                              : pickedFile!.filename,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (pickedFile != null && !uploading)
+                      IconButton(
+                        tooltip: l10n.cancelButton,
+                        onPressed: () => setDlgState(() => pickedFile = null),
+                        icon: const Icon(Icons.close),
+                      ),
+                  ],
+                ),
+                if (uploading) ...[
+                  const SizedBox(height: SaicSpacing.xs),
+                  LinearProgressIndicator(value: progress),
+                ],
+                if (errorText != null) ...[
+                  const SizedBox(height: SaicSpacing.xs),
+                  Text(
+                    errorText!,
+                    style: Theme.of(ctx).textTheme.bodySmall
+                        ?.copyWith(color: Theme.of(ctx).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: uploading ? null : () => Navigator.of(dialogCtx).pop(),
+              child: Text(l10n.cancelButton),
+            ),
+            FilledButton(
+              onPressed: uploading
+                  ? null
+                  : () async {
+                      final trimmedText = textController.text.trim();
+                      if (trimmedText.isEmpty && pickedFile == null) {
+                        setDlgState(
+                          () => errorText = 'Enter submission text or attach a supported file.',
+                        );
+                        return;
+                      }
+                      setDlgState(() {
+                        uploading = true;
+                        errorText = null;
+                        progress = pickedFile != null ? 0 : null;
+                      });
+                      try {
+                        await ref
+                            .read(academicModulesRepositoryProvider)
+                            .submitStudentAssignment(
+                              assignmentId: assignment.id,
+                              textContent: trimmedText.isEmpty
+                                  ? null
+                                  : trimmedText,
+                              fileBytes: pickedFile?.bytes,
+                              filename: pickedFile?.filename,
+                              onSendProgress: (sent, total) {
+                                if (total > 0 && ctx.mounted) {
+                                  setDlgState(() => progress = sent / total);
+                                }
+                              },
+                            );
+                        ref.invalidate(studentAssignmentsProvider);
+                        if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.assignmentSubmittedMessage),
+                            ),
+                          );
+                        }
+                      } catch (err) {
+                        if (ctx.mounted) {
+                          setDlgState(() {
+                            uploading = false;
+                            progress = null;
+                            errorText = err.toString();
+                          });
+                        }
+                      }
+                    },
+              child: Text(l10n.submitAssignmentButton),
+            ),
+          ],
+        ),
+      ),
+    );
+    Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      textController.dispose,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final assignmentsAsync = ref.watch(studentAssignmentsProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.assignmentsTitle)),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () => ref.refresh(studentAssignmentsProvider.future),
+          child: assignmentsAsync.when(
+            data: (items) {
+              if (items.isEmpty) {
+                return ListView(
+                  padding: const EdgeInsets.all(SaicSpacing.md),
+                  children: [
+                    SaicEmptyState(
+                      icon: Icons.assignment_outlined,
+                      title: l10n.assignmentsTitle,
+                      description: l10n.noAssignmentsBody,
+                    ),
+                  ],
+                );
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(SaicSpacing.md),
+                itemCount: items.length,
+                separatorBuilder: (ctx, i) =>
+                    const SizedBox(height: SaicSpacing.xs),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final sub = item.mySubmission;
+                  return SaicSurfaceCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${item.subjectCode} — ${item.title}',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            SaicStatusChip(
+                              label: sub?.status ?? 'PENDING',
+                              tone: sub?.status == 'GRADED'
+                                  ? SaicTone.success
+                                  : sub != null
+                                  ? SaicTone.info
+                                  : SaicTone.warning,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.instructions,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: SaicSpacing.xs),
+                        Text(
+                          'Max Marks: ${item.maxMarks} • Due: ${item.dueAtUtc.substring(0, 10)}',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        if (sub?.attachmentFilename != null &&
+                            sub!.attachmentFilename!.isNotEmpty) ...[
+                          const SizedBox(height: SaicSpacing.xs),
+                          TextButton.icon(
+                            onPressed: () async {
+                              try {
+                                final dl = await ref
+                                    .read(academicModulesRepositoryProvider)
+                                    .fetchSubmissionDownload(sub.id);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Authorized download ready: ${dl['filename'] ?? sub.attachmentFilename}',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (err) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(err.toString())),
+                                  );
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.download, size: 16),
+                            label: Text(sub.attachmentFilename!),
+                          ),
+                        ],
+                        if (sub?.marksAwarded != null) ...[
+                          const SizedBox(height: SaicSpacing.xs),
+                          Text(
+                            'Marks: ${sub!.marksAwarded} / ${item.maxMarks}${sub.feedback != null ? ' • ${sub.feedback}' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                        if (sub == null ||
+                            (item.allowResubmission &&
+                                sub.status != 'GRADED')) ...[
+                          const SizedBox(height: SaicSpacing.sm),
+                          FilledButton(
+                            onPressed: () =>
+                                _openSubmitDialog(context, ref, item, l10n),
+                            child: Text(l10n.submitAssignmentButton),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+            loading: () => const SaicLoadingView(),
+            error: (err, _) => ListView(
+              padding: const EdgeInsets.all(SaicSpacing.md),
+              children: [
+                SaicErrorState(
+                  message: err.toString(),
+                  retryLabel: l10n.retryButton,
+                  onRetry: () => ref.invalidate(studentAssignmentsProvider),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

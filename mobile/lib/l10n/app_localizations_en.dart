@@ -1,0 +1,455 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'SAIC CAMPUS';
+
+  @override
+  String get foundationSubtitle => 'Architecture & Foundation Shell';
+
+  @override
+  String get placeholderThemeNotice =>
+      'Neutral placeholder theme pending official SAIC Institute brand assets.';
+
+  @override
+  String get defaultTimezoneLabel => 'Default Timezone: Asia/Dhaka';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageBangla => 'বাংলা';
+
+  @override
+  String get loginTitle => 'Sign In';
+
+  @override
+  String get loginSubtitle => 'Student & Teacher Academic Portal';
+
+  @override
+  String get emailLabel => 'Email Address';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get fullNameLabel => 'Full Name';
+
+  @override
+  String get phoneLabel => 'Phone Number';
+
+  @override
+  String get studentIdLabel => 'Student ID Number';
+
+  @override
+  String get signInButton => 'Sign In';
+
+  @override
+  String get registerStudentLink => 'New student? Register & verify College ID';
+
+  @override
+  String get registrationTitle => 'Student Registration';
+
+  @override
+  String get programLabel => 'Program';
+
+  @override
+  String get departmentLabel => 'Department';
+
+  @override
+  String get sessionLabel => 'Academic Session';
+
+  @override
+  String get termLabel => 'Term / Semester';
+
+  @override
+  String get batchLabel => 'Batch';
+
+  @override
+  String get sectionLabel => 'Section';
+
+  @override
+  String get collegeIdSectionTitle => 'College ID Card Upload';
+
+  @override
+  String get attachCollegeIdButton => 'Attach College ID Image';
+
+  @override
+  String get collegeIdAttachedLabel => 'College ID image attached';
+
+  @override
+  String get submitRegistrationButton => 'Submit for Verification';
+
+  @override
+  String get verificationPendingTitle => 'Verification Pending';
+
+  @override
+  String get verificationPendingBody =>
+      'Your account and College ID submission are awaiting review by SAIC Administration.';
+
+  @override
+  String get verificationUnderReviewTitle => 'Under Admin Review';
+
+  @override
+  String get verificationUnderReviewBody =>
+      'An administrator is currently verifying your College ID card details.';
+
+  @override
+  String get verificationRejectedTitle => 'Verification Rejected';
+
+  @override
+  String get verificationSuspendedTitle => 'Account Restricted';
+
+  @override
+  String get rejectionReasonLabel => 'Reason:';
+
+  @override
+  String get resubmitButton => 'Resubmit Verification';
+
+  @override
+  String get refreshStatusButton => 'Refresh Status';
+
+  @override
+  String get signOutButton => 'Sign Out';
+
+  @override
+  String get studentHomeTitle => 'Student Portal';
+
+  @override
+  String get verifiedBadge => 'Verified Student';
+
+  @override
+  String get teacherHomeTitle => 'Teacher Portal';
+
+  @override
+  String get assignedClassesTitle => 'Assigned Classes';
+
+  @override
+  String get noClassesAssigned =>
+      'No classes have been assigned to your account yet.';
+
+  @override
+  String get teacherPendingTitle => 'Account Setup Pending';
+
+  @override
+  String get teacherPendingBody =>
+      'Your teacher account invitation has been created. Please check your email for the invitation link to set your password and activate your account.';
+
+  @override
+  String get homeTabLabel => 'Home';
+
+  @override
+  String get routineTabLabel => 'Routine';
+
+  @override
+  String get materialsTabLabel => 'Materials';
+
+  @override
+  String get noticesTabLabel => 'Notices';
+
+  @override
+  String get classesTabLabel => 'My Classes';
+
+  @override
+  String get profileTabLabel => 'Profile';
+
+  @override
+  String get notificationsTooltip => 'Notifications';
+
+  @override
+  String get greetingMorning => 'Good morning,';
+
+  @override
+  String get greetingAfternoon => 'Good afternoon,';
+
+  @override
+  String get greetingEvening => 'Good evening,';
+
+  @override
+  String get retryButton => 'Retry';
+
+  @override
+  String get cancelButton => 'Cancel';
+
+  @override
+  String get signOutConfirmTitle => 'Sign out of SAIC CAMPUS?';
+
+  @override
+  String get signOutConfirmMessage =>
+      'You will need to sign in again to access your academic portal.';
+
+  @override
+  String get phase4ScheduledBadge => 'Phase 4';
+
+  @override
+  String get phase5ScheduledBadge => 'Phase 5';
+
+  @override
+  String get phase6ScheduledBadge => 'Phase 6';
+
+  @override
+  String get academicDetailsTitle => 'Academic Profile';
+
+  @override
+  String get accountSettingsTitle => 'Account Settings';
+
+  @override
+  String get languagePreferenceLabel => 'Language';
+
+  @override
+  String get themePreferenceLabel => 'Appearance';
+
+  @override
+  String get themeSystemLabel => 'System';
+
+  @override
+  String get themeLightLabel => 'Light';
+
+  @override
+  String get themeDarkLabel => 'Dark';
+
+  @override
+  String get accountStatusLabel => 'Account Status';
+
+  @override
+  String get emailAddressLabel => 'Email';
+
+  @override
+  String get privacyIdNotice =>
+      'College ID documents remain strictly private and are never exposed on profile screens.';
+
+  @override
+  String get todayScheduleTitle => 'Today\'s Schedule';
+
+  @override
+  String get nextClassTitle => 'Next Upcoming Class';
+
+  @override
+  String get attendanceOverviewTitle => 'Attendance Overview';
+
+  @override
+  String get recentNoticesTitle => 'Recent Notices';
+
+  @override
+  String get upcomingExamsTitle => 'Upcoming Exams & Assessments';
+
+  @override
+  String get pendingAssignmentsTitle => 'Pending Assignments';
+
+  @override
+  String get enrolledSubjectsTitle => 'Enrolled Subjects';
+
+  @override
+  String get quickActionsTitle => 'Quick Navigation';
+
+  @override
+  String get noEnrolledSubjectsBody =>
+      'No active subject offerings are published for your section yet.';
+
+  @override
+  String get routineEmptyTitle => 'No Routine Published Yet';
+
+  @override
+  String get routineEmptyBody =>
+      'Daily and weekly timetables will appear here once class routine management launches in Phase 4.';
+
+  @override
+  String get dailyViewLabel => 'Daily';
+
+  @override
+  String get weeklyViewLabel => 'Weekly';
+
+  @override
+  String get todayButtonLabel => 'Today';
+
+  @override
+  String get studyMaterialsTitle => 'Study Materials';
+
+  @override
+  String get allSubjectsFilter => 'All Subjects';
+
+  @override
+  String get materialsEmptyTitle => 'No Study Materials Yet';
+
+  @override
+  String get materialsEmptyBody =>
+      'Subject PDFs, lecture notes, and reference links uploaded by faculty will appear here starting in Phase 5.';
+
+  @override
+  String get noticesTitle => 'Notices & Announcements';
+
+  @override
+  String get noticesEmptyTitle => 'No Notices Published';
+
+  @override
+  String get noticesEmptyBody =>
+      'Institutional announcements and department notices will appear here starting in Phase 5.';
+
+  @override
+  String get routineUnavailableDesc =>
+      'Class routine publishing activates in Phase 4. Review your active subjects below.';
+
+  @override
+  String get attendanceUnavailableDesc =>
+      'Subject-wise attendance tracking and eligibility overview activate in Phase 4.';
+
+  @override
+  String get noticesUnavailableDesc =>
+      'Official college and department notices activate in Phase 5.';
+
+  @override
+  String get examsUnavailableDesc =>
+      'Examination schedules and configurable grading views activate in Phase 6.';
+
+  @override
+  String get assignmentsUnavailableDesc =>
+      'Assignment tasks and submission deadlines activate in Phase 5.';
+
+  @override
+  String get creditHoursShort => 'Credits';
+
+  @override
+  String get teacherSummaryTitle => 'Teaching Summary';
+
+  @override
+  String get assignedSubjectsCountLabel => 'Assigned Subjects';
+
+  @override
+  String get assignedSectionsCountLabel => 'Assigned Sections';
+
+  @override
+  String get designationLabel => 'Designation';
+
+  @override
+  String get todayTeachingScheduleTitle => 'Today\'s Teaching Schedule';
+
+  @override
+  String get teacherRoutineEmptyBody =>
+      'Your assigned teaching timetable will appear here once routine scheduling activates in Phase 4.';
+
+  @override
+  String get teacherMyClassesTitle => 'My Assigned Classes';
+
+  @override
+  String get classDetailsTitle => 'Class Roster & Details';
+
+  @override
+  String get verifiedStudentsLabel => 'Verified Students';
+
+  @override
+  String get noEnrolledStudentsBody =>
+      'No verified students are enrolled in this section yet.';
+
+  @override
+  String get rosterPermissionNotice =>
+      'Your account does not currently have attendance.read permission to view student rosters.';
+
+  @override
+  String get viewRosterLabel => 'View Class Roster';
+
+  @override
+  String get notificationsSheetBody =>
+      'Push notifications and real-time alert feeds are scheduled for a later phase.';
+
+  @override
+  String get markAttendanceTitle => 'Mark Class Attendance';
+
+  @override
+  String get submitAttendanceButton => 'Submit Attendance';
+
+  @override
+  String get attendanceSubmittedMessage =>
+      'Attendance session saved successfully.';
+
+  @override
+  String get attendanceNoSessionsBody =>
+      'No attendance sessions have been recorded for your enrollment yet.';
+
+  @override
+  String get overallAttendanceLabel => 'Overall Attendance';
+
+  @override
+  String get assignmentsTitle => 'Assignments';
+
+  @override
+  String get submitAssignmentButton => 'Submit Assignment';
+
+  @override
+  String get assignmentSubmittedMessage => 'Assignment submitted successfully.';
+
+  @override
+  String get noAssignmentsBody => 'No published assignments yet.';
+
+  @override
+  String get examResultsTitle => 'Exam Results';
+
+  @override
+  String get noResultsPublishedBody =>
+      'No published exam results are available yet.';
+
+  @override
+  String get gradingNotConfiguredLabel =>
+      'Marks only (grading scale not configured)';
+
+  @override
+  String get downloadMaterialButton => 'Get Download Link';
+
+  @override
+  String get enterMarksButton => 'Enter Marks';
+
+  @override
+  String get saveMarksButton => 'Save Marks';
+
+  @override
+  String get marksSavedMessage => 'Exam marks saved successfully.';
+
+  @override
+  String get teacherMaterialsTitle => 'Manage Study Materials';
+
+  @override
+  String get uploadMaterialButton => 'Upload Material';
+
+  @override
+  String get materialUploadedMessage => 'Study material uploaded successfully.';
+
+  @override
+  String get materialStatusUpdatedMessage => 'Material status updated.';
+
+  @override
+  String get teacherAssignmentsTitle => 'Manage Assignments';
+
+  @override
+  String get createAssignmentButton => 'Create Assignment';
+
+  @override
+  String get assignmentCreatedMessage => 'Assignment created successfully.';
+
+  @override
+  String get publishButton => 'Publish';
+
+  @override
+  String get archiveButton => 'Archive';
+
+  @override
+  String get viewSubmissionsButton => 'Submissions';
+
+  @override
+  String get gradeSubmissionButton => 'Grade';
+
+  @override
+  String get submissionGradedMessage => 'Submission graded successfully.';
+
+  @override
+  String get attachFileButton => 'Attach File';
+
+  @override
+  String get noSubmissionsBody => 'No student submissions yet.';
+}

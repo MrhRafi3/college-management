@@ -1,0 +1,70 @@
+<!-- GSD:project-start source:PROJECT.md -->
+
+## Project
+
+**SAIC CAMPUS**
+
+SAIC CAMPUS is a centralized digital campus management and academic companion platform built exclusively for SAIC Institute of Management and Technology. It connects students, teachers, and college administration across three coordinated surfaces powered by a single API-first backend: a unified Flutter mobile application (Android & iOS, serving both Student and Teacher experiences via role-based navigation and permissions) and a responsive Next.js Admin Web Portal, backed by a modular NestJS REST API and PostgreSQL 17.
+
+**Core Value:** Verified students and authorized teachers always see accurate, strictly scoped academic information — routines, attendance, assignments, resources, notices, and results — while college administration retains transactional, auditable control over verification, academic structures, and publication.
+
+### Constraints
+
+- **Database:** PostgreSQL 17 (`arm64` native via Homebrew `postgresql@17`) with Prisma ORM, UUID PKs, UTC `TIMESTAMPTZ` storage, explicit FKs/indexes, and transactional guards on sensitive workflows.
+- **Branding Integrity (SRS §10.1):** Do not invent official SAIC logos or claim unofficial brand colors are approved; isolate theme tokens (`SaicTheme`) for clean swap when official assets arrive.
+- **Grading Configurability (SRS §4.7):** Never assume identical grading rules across Diploma and BSc; model assessment/grading schemas in the database.
+- **Security & Privacy (SRS §8.10, §11.3):** Sensitive student College ID images and private attachments must never use public unauthenticated URLs; passwords/tokens must never reside in ordinary Drift tables; server enforces all ownership and RBAC checks.
+- **Release Safety (SRS §13.3):** Production deployments, external billing, production migrations, and store publication require explicit human approval.
+
+<!-- GSD:project-end -->
+
+<!-- GSD:stack-start source:STACK.md -->
+
+## Technology Stack
+
+Technology stack not yet documented. Will populate after codebase mapping or first phase.
+<!-- GSD:stack-end -->
+
+<!-- GSD:conventions-start source:CONVENTIONS.md -->
+
+## Conventions
+
+Conventions not yet established. Will populate as patterns emerge during development.
+<!-- GSD:conventions-end -->
+
+<!-- GSD:architecture-start source:ARCHITECTURE.md -->
+
+## Architecture
+
+Architecture not yet mapped. Follow existing patterns found in the codebase.
+<!-- GSD:architecture-end -->
+
+<!-- GSD:skills-start source:skills/ -->
+
+## Project Skills
+
+No project skills found. Add skills to any of: `.agents/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.
+<!-- GSD:skills-end -->
+
+<!-- GSD:workflow-start source:GSD defaults -->
+
+## GSD Workflow Enforcement
+
+Before using Edit, Write, or other file-changing tools, start work through a GSD command so planning artifacts and execution context stay in sync.
+
+Use these entry points:
+- `/gsd-fast` for a trivial task inline, with no subagents and no PLAN.md
+- `/gsd-quick` for small fixes, doc updates, and ad-hoc tasks
+- `/gsd-debug` for investigation and bug fixing
+- `/gsd-execute-phase` for planned phase work
+
+Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
+<!-- GSD:workflow-end -->
+
+<!-- GSD:profile-start -->
+
+## Developer Profile
+
+> Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
+> This section is managed by `generate-claude-profile` -- do not edit manually.
+<!-- GSD:profile-end -->

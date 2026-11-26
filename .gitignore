@@ -1,0 +1,53 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# Node / NestJS / Next.js
+node_modules/
+npm-debug.log*
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+backend/src/generated/prisma/
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+mobile/build/
+mobile/.dart_tool/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/ephemeral/
+mobile/android/.gradle/
+mobile/android/local.properties
+*.iml
+
+# Graphify temp & large cache files
+graphify-out/.graphify_*
+graphify-out/cache/
+
+# Local storage & logs
+logs/
+*.log
+/uploads/
+/storage/
+tmp/
