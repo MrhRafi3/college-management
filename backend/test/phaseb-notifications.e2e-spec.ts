@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PasswordHasherService } from '../src/common/crypto/password-hasher.service.js';
-import { AccountStatus, NotificationCategory } from '../src/generated/prisma/client.js';
+import {
+  AccountStatus,
+  AssignmentStatus,
+  NotificationCategory,
+} from '../src/generated/prisma/client.js';
+import { AssignmentsService } from '../src/assignments/assignments.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { SYSTEM_ROLES, seedBaselineReferenceData } from '../src/prisma/baseline-seed.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -354,5 +359,142 @@ describe('Phase B Notifications & Messaging E2E', () => {
       .expect(200);
     expect(s2UnreadAfter.body.data.unreadCount).toBe(0);
     expect(student2UserId).toBeTruthy();
+  });
+
+  it('dispatches notification once when publishing a DRAFT assignment via setAssignmentStatus', async () => {
+    const assignmentsService = app.get(AssignmentsService);
+    const hasher = app.get(PasswordHasherService);
+    const teacherRole = await prisma.role.findUniqueOrThrow({
+      where: { code: SYSTEM_ROLES.TEACHER },
+    });
+    const diploma = await prisma.program.findFirstOrThrow({ where: { code: 'DIPLOMA' } });
+    const dept = await prisma.department.findFirstOrThrow({
+      where: { programId: diploma.id, code: 'CST' },
+    });
+    const session = await prisma.academicSession.findFirstOrThrow({
+      where: { programId: diploma.id },
+    });
+    const term = await prisma.academicTerm.findFirstOrThrow({
+      where: { sessionId: session.id },
+    });
+    const batch = await prisma.batch.findFirstOrThrow({
+      where: { departmentId: dept.id, termId: term.id, code: 'B-NOTIF-1' },
+    });
+    const section = await prisma.section.findFirstOrThrow({
+      where: { batchId: batch.id, code: 'A' },
+    });
+    const s1Profile = await prisma.studentProfile.findUniqueOrThrow({
+      where: { userId: student1UserId },
+    });
+
+    await prisma.studentEnrollment.upsert({
+      where: {
+        studentProfileId_termId: {
+          studentProfileId: s1Profile.id,
+          termId: term.id,
+        },
+      },
+      create: {
+        studentProfileId: s1Profile.id,
+        sectionId: section.id,
+        termId: term.id,
+        isActive: true,
+      },
+      update: { isActive: true, sectionId: section.id },
+    });
+
+    const subject = await prisma.subject.upsert({
+      where: { departmentId_code: { departmentId: dept.id, code: 'CST-NOTIF' } },
+      create: {
+        departmentId: dept.id,
+        code: 'CST-NOTIF',
+        name: 'Notification Testing',
+        creditHours: 3,
+      },
+      update: {},
+    });
+    const offering =
+      (await prisma.subjectOffering.findFirst({
+        where: { sectionId: section.id, termId: term.id, subjectId: subject.id },
+      })) ??
+      (await prisma.subjectOffering.create({
+        data: {
+          sectionId: section.id,
+          termId: term.id,
+          subjectId: subject.id,
+          isActive: true,
+        },
+      }));
+
+    const passwordHash = await hasher.hashPassword('TestPass123!');
+    const teacherUser = await prisma.user.create({
+      data: {
+        email: 'teacher.notif@saic.edu.bd',
+        fullName: 'Teacher Notif',
+        passwordHash,
+        accountStatus: AccountStatus.VERIFIED,
+        isActive: true,
+        userRoles: { create: { roleId: teacherRole.id } },
+      },
+    });
+    const teacherProfile = await prisma.teacherProfile.create({
+      data: {
+        userId: teacherUser.id,
+        departmentId: dept.id,
+        employeeCode: 'EMP-NOTIF-1',
+        designation: 'Lecturer',
+        isActive: true,
+      },
+    });
+
+    await prisma.teacherAssignment.create({
+      data: {
+        teacherProfileId: teacherProfile.id,
+        sectionId: section.id,
+        subjectOfferingId: offering.id,
+        isActive: true,
+      },
+    });
+
+    const draft = await assignmentsService.createAssignment(teacherUser.id, {
+      subjectOfferingId: offering.id,
+      title: 'Draft Lab Assignment',
+      instructions: 'Complete exercises 1-3.',
+      dueAtUtc: new Date(Date.now() + 86400_000).toISOString(),
+      maxMarks: 20,
+      status: AssignmentStatus.DRAFT,
+    });
+
+    await new Promise((r) => setTimeout(r, 100));
+    const countBeforePublish = await prisma.notification.count({
+      where: {
+        recipientUserId: student1UserId,
+        idempotencyKey: `assignment:published:${draft.id}`,
+      },
+    });
+    expect(countBeforePublish).toBe(0);
+
+    await assignmentsService.setAssignmentStatus(
+      teacherUser.id,
+      draft.id,
+      AssignmentStatus.PUBLISHED,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+
+    // Re-applying PUBLISHED must not duplicate
+    await assignmentsService.setAssignmentStatus(
+      teacherUser.id,
+      draft.id,
+      AssignmentStatus.PUBLISHED,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+
+    const countAfterPublish = await prisma.notification.count({
+      where: {
+        recipientUserId: student1UserId,
+        idempotencyKey: `assignment:published:${draft.id}`,
+      },
+    });
+    expect(countAfterPublish).toBe(1);
   });
 });

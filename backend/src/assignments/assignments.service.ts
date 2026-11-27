@@ -217,8 +217,8 @@ export class AssignmentsService {
       throw new ForbiddenException('You are not assigned to this assignment');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.assignment.update({
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.assignment.update({
         where: { id },
         data: {
           status,
@@ -241,8 +241,18 @@ export class AssignmentsService {
         tx,
       );
 
-      return updated;
+      return row;
     });
+
+    if (existing.status !== AssignmentStatus.PUBLISHED && status === AssignmentStatus.PUBLISHED) {
+      void this.notifyAssignmentPublished(
+        updated.id,
+        existing.subjectOfferingId,
+        updated.title,
+      ).catch(() => undefined);
+    }
+
+    return updated;
   }
 
   async listTeacherAssignments(userId: string, subjectOfferingId?: string) {

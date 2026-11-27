@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { GUARDS_METADATA } from '@nestjs/common/constants.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   DevicePlatform,
   NotificationCategory,
   NotificationChannel,
   NotificationDeliveryStatus,
 } from '../generated/prisma/client.js';
+import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService, isValidDeepLinkRoute } from './notifications.service.js';
 import type { PushProvider } from './providers/push-provider.interface.js';
 
@@ -197,5 +200,91 @@ describe('NotificationsService', () => {
         }),
       }),
     );
+  });
+
+  it('marks delivery FAILED when maxAttempts is exhausted', async () => {
+    const prisma = createMockPrisma();
+    prisma.notificationDelivery.findMany.mockResolvedValue([
+      {
+        id: 'del-exhausted',
+        attemptCount: 2,
+        maxAttempts: 3,
+        notification: {
+          id: 'notif-3',
+          category: NotificationCategory.NOTICE,
+          title: 'Notice 3',
+          body: 'Body 3',
+          deepLinkRoute: '/student/notices',
+        },
+        deviceToken: {
+          id: 'tok-1',
+          token: 'valid-token-123456',
+          platform: DevicePlatform.ANDROID,
+          isActive: true,
+        },
+      },
+    ]);
+
+    const pushProvider: PushProvider = {
+      isConfigured: () => true,
+      send: vi.fn().mockResolvedValue({
+        ok: false,
+        permanent: false,
+        errorCode: 'UNAVAILABLE',
+        errorMessage: 'Temporary 503',
+      }),
+    };
+
+    const service = new NotificationsService(prisma as never, pushProvider);
+    const summary = await service.processPendingDeliveries(10);
+
+    expect(summary).toEqual({ processed: 1, sent: 0, retried: 0, failed: 1 });
+    expect(prisma.notificationDelivery.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'del-exhausted' },
+        data: expect.objectContaining({
+          status: NotificationDeliveryStatus.FAILED,
+        }),
+      }),
+    );
+  });
+
+  it('prevents overlapping delivery sweeps and runs scheduled worker', async () => {
+    const prisma = createMockPrisma();
+    const pushProvider: PushProvider = {
+      isConfigured: () => false,
+      send: vi.fn(),
+    };
+    const service = new NotificationsService(prisma as never, pushProvider);
+
+    let resolveFirst!: () => void;
+    const firstGate = new Promise<void>((r) => {
+      resolveFirst = r;
+    });
+    const processSpy = vi
+      .spyOn(service, 'processPendingDeliveries')
+      .mockImplementationOnce(async () => {
+        await firstGate;
+        return { processed: 1, sent: 1, retried: 0, failed: 0 };
+      })
+      .mockResolvedValue({ processed: 0, sent: 0, retried: 0, failed: 0 });
+
+    const firstSweep = service.runDeliverySweep();
+    const overlappingSweep = await service.runDeliverySweep();
+    expect(overlappingSweep).toEqual({ processed: 0, sent: 0, retried: 0, failed: 0 });
+    expect(processSpy).toHaveBeenCalledTimes(1);
+
+    resolveFirst();
+    await firstSweep;
+
+    service.startRetryWorker(15);
+    await new Promise((r) => setTimeout(r, 40));
+    service.stopRetryWorker();
+    expect(processSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('applies ThrottlerGuard to NotificationsController', () => {
+    const guards = Reflect.getMetadata(GUARDS_METADATA, NotificationsController) as unknown[];
+    expect(guards).toContain(ThrottlerGuard);
   });
 });

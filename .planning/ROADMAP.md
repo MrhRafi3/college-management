@@ -51,9 +51,10 @@ SAIC CAMPUS delivers a unified digital campus platform for SAIC Institute of Man
 | 2. Academic Database and Authentication | 1/1 | Complete | `8795cdc` |
 | 3. Mobile Application and Admin Core | Partial | Phase A gaps: A6, A9 | `8795cdc` |
 | 4. Academic Management | Partial | Phase A gaps: A4, A8 | `8795cdc` |
-| 5. Notices and Notifications | Partial | Phase A gap: A2; Phase B: NOTF-01/02 | `8795cdc` |
+| 5. Notices and Notifications | Complete | Phase A: A2; Phase B: NOTF-01/02 | Phase B |
 | 6. Attendance and Assignments | Partial | Phase A gap: A1 | `8795cdc` |
 | 7. Study Resources and Results | Partial | Phase A gaps: A3, A5 | `8795cdc` |
 | **Phase A. V1 Core Feature Completion** | **9/9** | **Complete** | **2026-11-27** |
-| 8. Performance, Security & Testing (Phase B/C) | Partial | Phase A gap: A7; Remaining: Phase B/C | - |
+| **Phase B. Notifications & Messaging** | **6/6** | **Complete** | **2026-11-27** |
+| 8. Performance, Security & Testing (Phase C) | Partial | Phase A: A7; Remaining: Phase C | - |
 | 9. Pilot and Production Release (Phase D) | 0/TBD | Not started (Future Phase D) | - |

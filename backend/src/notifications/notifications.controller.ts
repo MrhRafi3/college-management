@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/auth.decorators.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -27,7 +28,7 @@ import { NotificationsService } from './notifications.service.js';
 
 @ApiTags('Notifications')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ThrottlerGuard)
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
@@ -49,6 +50,7 @@ export class NotificationsController {
 
   @Post('read-all')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   markAllRead(@CurrentUser() actor: AuthenticatedUser) {
     return this.notificationsService.markAllRead(actor.id);
   }
@@ -59,6 +61,7 @@ export class NotificationsController {
   }
 
   @Put('preferences')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   updatePreferences(
     @CurrentUser() actor: AuthenticatedUser,
     @Body() dto: UpdateNotificationPreferencesDto,
@@ -72,12 +75,14 @@ export class NotificationsController {
   }
 
   @Post('devices')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   registerDevice(@CurrentUser() actor: AuthenticatedUser, @Body() dto: RegisterDeviceDto) {
     return this.notificationsService.registerDevice(actor.id, dto);
   }
 
   @Post('devices/unregister')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   unregisterByToken(
     @CurrentUser() actor: AuthenticatedUser,
     @Body() dto: UnregisterDeviceByTokenDto,
@@ -86,6 +91,7 @@ export class NotificationsController {
   }
 
   @Delete('devices/:id')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   removeDevice(@CurrentUser() actor: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.notificationsService.removeDevice(actor.id, id);
   }

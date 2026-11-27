@@ -1,4 +1,12 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -44,14 +52,62 @@ function maskToken(token: string): string {
 }
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
   private processingScheduled = false;
+  private isProcessing = false;
+  private retryTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PUSH_PROVIDER) private readonly pushProvider: PushProvider,
   ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV !== 'test') {
+      this.startRetryWorker();
+    }
+  }
+
+  onModuleDestroy(): void {
+    this.stopRetryWorker();
+  }
+
+  startRetryWorker(intervalMs = 30_000): void {
+    if (this.retryTimer) return;
+    this.retryTimer = setInterval(() => {
+      void this.runDeliverySweep().catch((err) => {
+        this.logger.warn(
+          `Scheduled notification retry sweep failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      });
+    }, intervalMs);
+    this.retryTimer.unref();
+  }
+
+  stopRetryWorker(): void {
+    if (this.retryTimer) {
+      clearInterval(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  async runDeliverySweep(batchSize = 50): Promise<{
+    processed: number;
+    sent: number;
+    retried: number;
+    failed: number;
+  }> {
+    if (this.isProcessing) {
+      return { processed: 0, sent: 0, retried: 0, failed: 0 };
+    }
+    this.isProcessing = true;
+    try {
+      return await this.processPendingDeliveries(batchSize);
+    } finally {
+      this.isProcessing = false;
+    }
+  }
 
   async registerDevice(userId: string, dto: RegisterDeviceDto) {
     const token = dto.token.trim();
@@ -401,7 +457,7 @@ export class NotificationsService {
     this.processingScheduled = true;
     setImmediate(() => {
       this.processingScheduled = false;
-      void this.processPendingDeliveries().catch((err) => {
+      void this.runDeliverySweep().catch((err) => {
         this.logger.warn(
           `Async notification delivery sweep failed: ${err instanceof Error ? err.message : 'unknown'}`,
         );

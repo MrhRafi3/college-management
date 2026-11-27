@@ -35,8 +35,8 @@ Progress: [█████████░] 85% (Phases 1–2, A, B complete; Pha
 ## Verified Quality Gates (2026-11-27)
 
 - `npm run verify:static`: PASS (`secrets:check`, `prisma:generate`, `eslint`, `prettier`, `tsc --noEmit`, `openapi:check`)
-- `npm -w backend run test`: PASS (5 files, 21 tests)
-- `npm -w backend run test:e2e`: PASS (5 files, 26 tests against PostgreSQL 17 `saic_campus_test`)
+- `npm -w backend run test`: PASS (5 files, 24 tests)
+- `npm -w backend run test:e2e`: PASS (5 files, 27 tests against PostgreSQL 17 `saic_campus_test`)
 - `npm -w admin-web run test`: PASS (5 files, 24 tests) + `next build` PASS
 - `flutter analyze`: PASS (0 issues)
 - `flutter test`: PASS (42 tests)
