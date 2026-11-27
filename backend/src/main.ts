@@ -10,7 +10,8 @@ export async function bootstrap(): Promise<void> {
   configureApp(app);
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port);
+  const host = process.env.HOST ?? '0.0.0.0';
+  await app.listen(port, host);
 }
 
 const entryArg = process.argv[1];
