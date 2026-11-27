@@ -197,6 +197,16 @@ class StudentHomeScreen extends ConsumerWidget {
                     label: l10n.examResultsTitle,
                     onTap: () => context.push('/student/results'),
                   ),
+                  _QuickNavTile(
+                    icon: Icons.event_available_outlined,
+                    label: l10n.examScheduleTitle,
+                    onTap: () => context.push('/student/exams'),
+                  ),
+                  _QuickNavTile(
+                    icon: Icons.people_outline,
+                    label: l10n.teacherDirectoryTitle,
+                    onTap: () => context.push('/student/teachers'),
+                  ),
                 ],
               ),
               const SizedBox(height: SaicSpacing.lg),
@@ -209,8 +219,8 @@ class StudentHomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: SaicSpacing.xs),
               routineAsync.when(
-                data: (entries) {
-                  final todayClasses = entries
+                data: (routineResult) {
+                  final todayClasses = routineResult.data
                       .where((e) => e.weekday == todayDay)
                       .toList();
                   if (todayClasses.isEmpty) {
@@ -272,16 +282,19 @@ class StudentHomeScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: attendanceAsync.when(
-                      data: (att) => SaicMetricTile(
-                        icon: Icons.fact_check_outlined,
-                        label: l10n.attendanceOverviewTitle,
-                        value: att.totalSessions > 0
-                            ? '${att.percentage}%'
-                            : '—',
-                        subtitle:
-                            '${att.attendedSessions}/${att.totalSessions}',
-                        onTap: () => context.push('/student/attendance'),
-                      ),
+                      data: (attResult) {
+                        final att = attResult.data;
+                        return SaicMetricTile(
+                          icon: Icons.fact_check_outlined,
+                          label: l10n.attendanceOverviewTitle,
+                          value: att.totalSessions > 0
+                              ? '${att.percentage}%'
+                              : '—',
+                          subtitle:
+                              '${att.attendedSessions}/${att.totalSessions}',
+                          onTap: () => context.push('/student/attendance'),
+                        );
+                      },
                       loading: () => SaicMetricTile(
                         icon: Icons.fact_check_outlined,
                         label: l10n.attendanceOverviewTitle,
@@ -424,42 +437,45 @@ class StudentHomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: SaicSpacing.xs),
               noticesAsync.when(
-                data: (notices) => notices.isEmpty
-                    ? SaicSurfaceCard(
-                        onTap: () => context.go('/student/notices'),
-                        child: Text(l10n.noticesEmptyTitle),
-                      )
-                    : Column(
-                        children: notices
-                            .take(2)
-                            .map(
-                              (n) => Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: SaicSpacing.xs,
-                                ),
-                                child: SaicSurfaceCard(
-                                  onTap: () => context.go('/student/notices'),
-                                  child: Row(
-                                    children: [
-                                      SaicStatusChip(
-                                        label: n.priority,
-                                        tone: SaicTone.info,
-                                      ),
-                                      const SizedBox(width: SaicSpacing.xs),
-                                      Expanded(
-                                        child: Text(
-                                          n.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                data: (noticesResult) {
+                  final notices = noticesResult.data;
+                  return notices.isEmpty
+                      ? SaicSurfaceCard(
+                          onTap: () => context.go('/student/notices'),
+                          child: Text(l10n.noticesEmptyTitle),
+                        )
+                      : Column(
+                          children: notices
+                              .take(2)
+                              .map(
+                                (n) => Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: SaicSpacing.xs,
+                                  ),
+                                  child: SaicSurfaceCard(
+                                    onTap: () => context.go('/student/notices'),
+                                    child: Row(
+                                      children: [
+                                        SaicStatusChip(
+                                          label: n.priority,
+                                          tone: SaicTone.info,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: SaicSpacing.xs),
+                                        Expanded(
+                                          child: Text(
+                                            n.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            )
-                            .toList(),
-                      ),
+                              )
+                              .toList(),
+                        );
+                },
                 loading: () => const LinearProgressIndicator(),
                 error: (err, st) => SaicSurfaceCard(
                   onTap: () => context.go('/student/notices'),

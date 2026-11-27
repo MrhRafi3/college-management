@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -118,4 +119,34 @@ export class RefreshResponseDto {
 export class LogoutResponseDto {
   @ApiProperty({ type: Boolean, example: true })
   loggedOut!: boolean;
+}
+
+export class UpdateProfileDto {
+  @ApiProperty({ type: String, example: '+8801712345678' })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^\+?[0-9]{8,15}$/, {
+    message: 'phone must be 8 to 15 digits with an optional leading +',
+  })
+  @MaxLength(32)
+  phone!: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty({ type: String, minLength: 1 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  currentPassword!: string;
+
+  @ApiProperty({ type: String, minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  newPassword!: string;
+}
+
+export class ChangePasswordResponseDto {
+  @ApiProperty({ type: Boolean, example: true })
+  passwordChanged!: boolean;
 }

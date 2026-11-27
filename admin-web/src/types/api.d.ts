@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AuthController_updateMyProfile"];
+        trace?: never;
+    };
+    "/api/v1/auth/me/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_changeMyPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/accept-teacher-invite": {
         parameters: {
             query?: never;
@@ -580,6 +612,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/students/{profileId}/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminStudentsController_updateEnrollment"];
+        trace?: never;
+    };
     "/api/v1/admin/teachers": {
         parameters: {
             query?: never;
@@ -660,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeachersController_getStudentTeacherDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/routine": {
         parameters: {
             query?: never;
@@ -719,6 +783,54 @@ export interface paths {
         put?: never;
         post: operations["RoutineController_archive"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/routine/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RoutineController_listExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/routine/{id}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RoutineController_createException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/routine/exceptions/{exceptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RoutineController_deleteException"];
         options?: never;
         head?: never;
         patch?: never;
@@ -948,6 +1060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notices/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NoticesController_downloadAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teachers/me/materials": {
         parameters: {
             query?: never;
@@ -1086,6 +1214,22 @@ export interface paths {
         get: operations["AssignmentsController_listTeacherSubmissions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teachers/me/submissions/{submissionId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AssignmentsController_reviewSubmission"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1300,6 +1444,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ResultsController_getStudentExams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/results": {
         parameters: {
             query?: never;
@@ -1363,6 +1523,18 @@ export interface components {
             refreshToken?: string;
             /** @default false */
             allSessions: boolean;
+        };
+        UpdateProfileDto: {
+            /** @example +8801712345678 */
+            phone: string;
+        };
+        ChangePasswordResponseDto: {
+            /** @example true */
+            passwordChanged: boolean;
+        };
+        ChangePasswordDto: {
+            currentPassword: string;
+            newPassword: string;
         };
         AcceptTeacherInviteDto: {
             token: string;
@@ -1529,6 +1701,7 @@ export interface components {
         };
         /** @enum {string} */
         AccountStatus: "INCOMPLETE" | "PENDING_VERIFICATION" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+        UpdateStudentEnrollmentDto: Record<string, never>;
         ProvisionTeacherDto: {
             /** @example Farhana Karim */
             fullName: string;
@@ -1587,6 +1760,28 @@ export interface components {
             endTime?: string;
             /** @example Room 302 */
             room?: string;
+        };
+        /** @enum {string} */
+        RoutineExceptionType: "CANCELLED" | "RESCHEDULED";
+        CreateRoutineExceptionDto: {
+            /**
+             * @description YYYY-MM-DD
+             * @example 2026-12-01
+             */
+            exceptionDate: string;
+            type: components["schemas"]["RoutineExceptionType"];
+            reason?: string;
+            /**
+             * @description Required for RESCHEDULED
+             * @example 11:00
+             */
+            overrideStartTime?: string;
+            /**
+             * @description Required for RESCHEDULED
+             * @example 12:00
+             */
+            overrideEndTime?: string;
+            overrideRoom?: string;
         };
         /** @enum {string} */
         AttendanceStatus: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
@@ -1670,6 +1865,12 @@ export interface components {
             /** @default PUBLISHED */
             status: components["schemas"]["AssignmentStatus"];
         };
+        /** @enum {string} */
+        ReviewSubmissionStatus: "UNDER_REVIEW" | "RETURNED_FOR_REVISION";
+        ReviewSubmissionDto: {
+            status: components["schemas"]["ReviewSubmissionStatus"];
+            feedback?: string;
+        };
         GradeSubmissionDto: {
             marksAwarded: number;
             feedback?: string;
@@ -1702,6 +1903,8 @@ export interface components {
             title: string;
             gradingScaleId?: string;
             examDateUtc?: string;
+            /** @example Room 302 / Main Hall */
+            venue?: string;
             components: components["schemas"]["ExamComponentInputDto"][];
         };
         /** @enum {string} */
@@ -1845,6 +2048,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AuthController_updateMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_changeMyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiSuccessEnvelopeDto"] & {
+                        data: components["schemas"]["ChangePasswordResponseDto"];
+                    };
+                };
             };
         };
     };
@@ -2512,6 +2761,30 @@ export interface operations {
             };
         };
     };
+    AdminStudentsController_updateEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStudentEnrollmentDto"];
+            };
+        };
+        responses: {
+            /** @description Assign or update student academic cohort enrollment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     TeachersController_listTeachers: {
         parameters: {
             query?: never;
@@ -2653,6 +2926,26 @@ export interface operations {
             };
         };
     };
+    TeachersController_getStudentTeacherDirectory: {
+        parameters: {
+            query: {
+                departmentId: string;
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RoutineController_listAdmin: {
         parameters: {
             query?: {
@@ -2748,6 +3041,67 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RoutineController_listExceptions: {
+        parameters: {
+            query: {
+                routineEntryId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RoutineController_createException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoutineExceptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RoutineController_deleteException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exceptionId: string;
             };
             cookie?: never;
         };
@@ -2944,6 +3298,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "multipart/form-data": components["schemas"]["CreateNoticeDto"];
                 "application/json": components["schemas"]["CreateNoticeDto"];
             };
         };
@@ -2967,6 +3322,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "multipart/form-data": components["schemas"]["UpdateNoticeDto"];
                 "application/json": components["schemas"]["UpdateNoticeDto"];
             };
         };
@@ -3058,6 +3414,25 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NoticesController_downloadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3259,6 +3634,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AssignmentsController_reviewSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSubmissionDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3561,6 +3959,23 @@ export interface operations {
                 "application/json": components["schemas"]["SubmitExamMarksDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResultsController_getStudentExams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

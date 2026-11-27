@@ -256,44 +256,47 @@ class TeacherHomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: SaicSpacing.xs),
                       routineAsync.when(
-                        data: (entries) => entries.isEmpty
-                            ? SaicSurfaceCard(
-                                onTap: () => context.go('/teacher/routine'),
-                                child: Text(l10n.routineEmptyTitle),
-                              )
-                            : Column(
-                                children: entries
-                                    .take(3)
-                                    .map(
-                                      (e) => Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: SaicSpacing.xs,
-                                        ),
-                                        child: SaicSurfaceCard(
-                                          onTap: () =>
-                                              context.go('/teacher/routine'),
-                                          child: Row(
-                                            children: [
-                                              SaicStatusChip(
-                                                label:
-                                                    '${e.weekday} ${e.startTime}',
-                                                tone: SaicTone.info,
-                                              ),
-                                              const SizedBox(
-                                                width: SaicSpacing.sm,
-                                              ),
-                                              Expanded(
-                                                child: Text(
-                                                  '${e.subjectCode} • ${e.room} (${e.sectionName})',
+                        data: (routineResult) {
+                          final entries = routineResult.data;
+                          return entries.isEmpty
+                              ? SaicSurfaceCard(
+                                  onTap: () => context.go('/teacher/routine'),
+                                  child: Text(l10n.routineEmptyTitle),
+                                )
+                              : Column(
+                                  children: entries
+                                      .take(3)
+                                      .map(
+                                        (e) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: SaicSpacing.xs,
+                                          ),
+                                          child: SaicSurfaceCard(
+                                            onTap: () =>
+                                                context.go('/teacher/routine'),
+                                            child: Row(
+                                              children: [
+                                                SaicStatusChip(
+                                                  label:
+                                                      '${e.weekday} ${e.startTime}',
+                                                  tone: SaicTone.info,
                                                 ),
-                                              ),
-                                            ],
+                                                const SizedBox(
+                                                  width: SaicSpacing.sm,
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    '${e.subjectCode} • ${e.room} (${e.sectionName})',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
+                                      )
+                                      .toList(),
+                                );
+                        },
                         loading: () => const LinearProgressIndicator(),
                         error: (err, st) => SaicSurfaceCard(
                           onTap: () => context.go('/teacher/routine'),

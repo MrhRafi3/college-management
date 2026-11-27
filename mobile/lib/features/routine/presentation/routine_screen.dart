@@ -17,19 +17,22 @@ import '../../teacher/presentation/teacher_home_screen.dart';
 
 enum _RoutineViewMode { daily, weekly }
 
-final studentRoutineProvider = FutureProvider<List<RoutineEntryDto>>((
-  ref,
-) async {
-  ref.watch(authControllerProvider.select((s) => s.user?.id));
-  return ref.read(academicModulesRepositoryProvider).fetchStudentRoutine();
-}, retry: (retryCount, error) => null);
+final studentRoutineProvider =
+    FutureProvider<CachedResourceResult<List<RoutineEntryDto>>>((ref) async {
+      final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+      return ref
+          .read(academicModulesRepositoryProvider)
+          .fetchStudentRoutineCached(userId ?? '');
+    }, retry: (retryCount, error) => null);
 
-final teacherRoutineProvider = FutureProvider<List<RoutineEntryDto>>((
-  ref,
-) async {
-  ref.watch(authControllerProvider.select((s) => s.user?.id));
-  return ref.read(academicModulesRepositoryProvider).fetchTeacherRoutine();
-}, retry: (retryCount, error) => null);
+final teacherRoutineProvider =
+    FutureProvider<CachedResourceResult<List<RoutineEntryDto>>>((ref) async {
+      ref.watch(authControllerProvider.select((s) => s.user?.id));
+      final items = await ref
+          .read(academicModulesRepositoryProvider)
+          .fetchTeacherRoutine();
+      return CachedResourceResult<List<RoutineEntryDto>>(data: items);
+    }, retry: (retryCount, error) => null);
 
 String _weekdayEnumFor(DateTime dt) {
   switch (dt.weekday) {
@@ -180,7 +183,11 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
               const SizedBox(height: SaicSpacing.md),
 
               routineAsync.when(
-                data: (entries) {
+                data: (result) {
+                  final entries = result.data;
+                  final selectedDateIso = DateFormat(
+                    'yyyy-MM-dd',
+                  ).format(_selectedDate);
                   final visible = _mode == _RoutineViewMode.daily
                       ? entries
                             .where((e) => e.weekday == selectedWeekday)
@@ -188,63 +195,152 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
                       : entries;
 
                   if (visible.isEmpty) {
-                    return SaicEmptyState(
-                      icon: Icons.event_note_outlined,
-                      title: l10n.routineEmptyTitle,
-                      description: widget.isTeacher
-                          ? l10n.teacherRoutineEmptyBody
-                          : l10n.routineEmptyBody,
+                    return Column(
+                      children: [
+                        if (result.isFromCache) ...[
+                          SaicSurfaceCard(
+                            child: Text(
+                              l10n.offlineCachedBanner,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(height: SaicSpacing.sm),
+                        ],
+                        SaicEmptyState(
+                          icon: Icons.event_note_outlined,
+                          title: l10n.routineEmptyTitle,
+                          description: widget.isTeacher
+                              ? l10n.teacherRoutineEmptyBody
+                              : l10n.routineEmptyBody,
+                        ),
+                      ],
                     );
                   }
 
                   return Column(
-                    children: visible
-                        .map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: SaicSpacing.xs,
-                            ),
-                            child: SaicSurfaceCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
+                    children: [
+                      if (result.isFromCache) ...[
+                        SaicSurfaceCard(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.cloud_off_outlined, size: 16),
+                              const SizedBox(width: SaicSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  l10n.offlineCachedBanner,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: SaicSpacing.sm),
+                      ],
+                      ...visible.map((entry) {
+                        RoutineExceptionDto? activeException;
+                        if (_mode == _RoutineViewMode.daily) {
+                          for (final ex in entry.exceptions) {
+                            if (ex.exceptionDate.startsWith(selectedDateIso)) {
+                              activeException = ex;
+                              break;
+                            }
+                          }
+                        } else if (entry.exceptions.isNotEmpty) {
+                          activeException = entry.exceptions.first;
+                        }
+
+                        final isCancelled =
+                            activeException?.type == 'CANCELLED';
+                        final isRescheduled =
+                            activeException?.type == 'RESCHEDULED';
+                        final displayTime = isRescheduled &&
+                                activeException?.overrideStartTime != null
+                            ? '${activeException!.overrideStartTime} – ${activeException.overrideEndTime ?? entry.endTime}'
+                            : '${entry.startTime} – ${entry.endTime}';
+                        final displayRoom = isRescheduled &&
+                                activeException?.overrideRoom != null &&
+                                activeException!.overrideRoom!.isNotEmpty
+                            ? activeException.overrideRoom!
+                            : entry.room;
+
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: SaicSpacing.xs,
+                          ),
+                          child: SaicSurfaceCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: SaicSpacing.xs,
+                                  runSpacing: SaicSpacing.xxs,
+                                  children: [
+                                    SaicStatusChip(
+                                      label: displayTime,
+                                      tone: isCancelled
+                                          ? SaicTone.danger
+                                          : isRescheduled
+                                          ? SaicTone.warning
+                                          : entry.weekday == todayWeekday
+                                          ? SaicTone.success
+                                          : SaicTone.info,
+                                    ),
+                                    SaicStatusChip(label: entry.weekday),
+                                    if (isCancelled)
                                       SaicStatusChip(
-                                        label:
-                                            '${entry.startTime} – ${entry.endTime}',
-                                        tone: entry.weekday == todayWeekday
-                                            ? SaicTone.success
-                                            : SaicTone.info,
+                                        label: l10n.classCancelledLabel,
+                                        tone: SaicTone.danger,
                                       ),
-                                      const SizedBox(width: SaicSpacing.xs),
-                                      SaicStatusChip(label: entry.weekday),
-                                    ],
-                                  ),
-                                  const SizedBox(height: SaicSpacing.xs),
-                                  Text(
-                                    '${entry.subjectCode} — ${entry.subjectName}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
+                                    if (isRescheduled)
+                                      SaicStatusChip(
+                                        label: l10n.classRescheduledLabel,
+                                        tone: SaicTone.warning,
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: SaicSpacing.xs),
+                                Text(
+                                  '${entry.subjectCode} — ${entry.subjectName}',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        decoration: isCancelled
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$displayRoom • ${widget.isTeacher ? entry.sectionName : entry.teacherName}',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                                if (activeException != null &&
+                                    activeException.reason != null &&
+                                    activeException.reason!.isNotEmpty) ...[
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${entry.room} • ${widget.isTeacher ? entry.sectionName : entry.teacherName}',
-                                    style: Theme.of(context).textTheme.bodySmall
+                                    '${activeException.exceptionDate.substring(0, 10)}: ${activeException.reason}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
                                         ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                   ),
                                 ],
-                              ),
+                              ],
                             ),
                           ),
-                        )
-                        .toList(),
+                        );
+                      }),
+                    ],
                   );
                 },
                 loading: () => const SaicLoadingView(),

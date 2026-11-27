@@ -110,6 +110,12 @@ export class ResultsController {
     return this.resultsService.submitMarks(user, id, dto);
   }
 
+  @Get('students/me/exams')
+  @UseGuards(JwtAuthGuard, VerifiedStudentGuard)
+  getStudentExams(@CurrentUser() user: AuthenticatedUser) {
+    return this.resultsService.getStudentExamSchedule(user.id);
+  }
+
   @Get('students/me/results')
   @UseGuards(JwtAuthGuard, VerifiedStudentGuard)
   getStudentResults(@CurrentUser() user: AuthenticatedUser) {

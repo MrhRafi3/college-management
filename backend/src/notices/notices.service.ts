@@ -1,13 +1,30 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { AuditService } from '../audit/audit.service.js';
 import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import {
+  AccountStatus,
   NoticeAudienceType,
   NoticePriority,
   NoticeStatus,
   Prisma,
 } from '../generated/prisma/client.js';
+import { PERMISSIONS } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { FileValidationService } from '../storage/file-validation.service.js';
+import { STORAGE_PROVIDER, type StorageProvider } from '../storage/storage.interface.js';
+import { generateObjectKey } from '../storage/storage-token.util.js';
 import type { CreateNoticeDto, QueryAdminNoticesDto, UpdateNoticeDto } from './dto/notices.dto.js';
+
+interface UploadedFileInput {
+  buffer: Buffer;
+  originalname: string;
+}
 
 const PRIORITY_RANK: Record<NoticePriority, number> = {
   URGENT: 0,
@@ -30,6 +47,8 @@ export class NoticesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly fileValidation: FileValidationService,
+    @Inject(STORAGE_PROVIDER) private readonly storageProvider: StorageProvider,
   ) {}
 
   private async validateAudienceScope(
@@ -106,7 +125,7 @@ export class NoticesService {
     }
   }
 
-  async createNotice(actorUserId: string, dto: CreateNoticeDto) {
+  async createNotice(actorUserId: string, dto: CreateNoticeDto, file?: UploadedFileInput) {
     const audienceType = dto.audienceType ?? NoticeAudienceType.INSTITUTION;
     await this.validateAudienceScope(audienceType, dto);
 
@@ -118,43 +137,87 @@ export class NoticesService {
       throw new NotFoundException('Active institution record not found');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.notice.create({
-        data: {
-          institutionId: institution.id,
-          title: dto.title.trim(),
-          body: dto.body.trim(),
-          priority: dto.priority ?? NoticePriority.NORMAL,
-          status: NoticeStatus.DRAFT,
-          audienceType,
-          targetRole: audienceType === NoticeAudienceType.ROLE ? dto.targetRole : null,
-          programId: audienceType === NoticeAudienceType.PROGRAM ? dto.programId : null,
-          departmentId: audienceType === NoticeAudienceType.DEPARTMENT ? dto.departmentId : null,
-          sessionId: audienceType === NoticeAudienceType.SESSION ? dto.sessionId : null,
-          batchId: audienceType === NoticeAudienceType.BATCH ? dto.batchId : null,
-          sectionId: audienceType === NoticeAudienceType.SECTION ? dto.sectionId : null,
-          expiresAtUtc: dto.expiresAtUtc ? new Date(dto.expiresAtUtc) : null,
-          createdById: actorUserId,
-        },
-        include: NOTICE_INCLUDE,
+    let attachmentObjectKey: string | null = null;
+    let attachmentFilename: string | null = null;
+    let attachmentMimeType: string | null = null;
+    let attachmentSizeBytes: number | null = null;
+
+    if (file) {
+      const validated = await this.fileValidation.validateBuffer({
+        category: 'notice_attachment',
+        buffer: file.buffer,
+        originalFilename: file.originalname,
       });
+      const key = generateObjectKey('notice_attachment', validated.extension);
+      await this.storageProvider.putObject({
+        key,
+        body: file.buffer,
+        contentType: validated.mimeType,
+        sizeBytes: validated.sizeBytes,
+      });
+      attachmentObjectKey = key;
+      attachmentFilename = file.originalname.slice(0, 255);
+      attachmentMimeType = validated.mimeType;
+      attachmentSizeBytes = validated.sizeBytes;
+    }
 
-      await this.auditService.record(
-        {
-          actorUserId,
-          action: 'NOTICE_CREATED',
-          entityType: 'notice',
-          entityId: created.id,
-          metadata: { audienceType, priority: created.priority },
-        },
-        tx,
-      );
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.notice.create({
+          data: {
+            institutionId: institution.id,
+            title: dto.title.trim(),
+            body: dto.body.trim(),
+            priority: dto.priority ?? NoticePriority.NORMAL,
+            status: NoticeStatus.DRAFT,
+            audienceType,
+            targetRole: audienceType === NoticeAudienceType.ROLE ? dto.targetRole : null,
+            programId: audienceType === NoticeAudienceType.PROGRAM ? dto.programId : null,
+            departmentId: audienceType === NoticeAudienceType.DEPARTMENT ? dto.departmentId : null,
+            sessionId: audienceType === NoticeAudienceType.SESSION ? dto.sessionId : null,
+            batchId: audienceType === NoticeAudienceType.BATCH ? dto.batchId : null,
+            sectionId: audienceType === NoticeAudienceType.SECTION ? dto.sectionId : null,
+            expiresAtUtc: dto.expiresAtUtc ? new Date(dto.expiresAtUtc) : null,
+            attachmentObjectKey,
+            attachmentFilename,
+            attachmentMimeType,
+            attachmentSizeBytes,
+            createdById: actorUserId,
+          },
+          include: NOTICE_INCLUDE,
+        });
 
-      return created;
-    });
+        await this.auditService.record(
+          {
+            actorUserId,
+            action: 'NOTICE_CREATED',
+            entityType: 'notice',
+            entityId: created.id,
+            metadata: {
+              audienceType,
+              priority: created.priority,
+              hasAttachment: Boolean(attachmentObjectKey),
+            },
+          },
+          tx,
+        );
+
+        return created;
+      });
+    } catch (error) {
+      if (attachmentObjectKey) {
+        await this.storageProvider.deleteObject(attachmentObjectKey).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
-  async updateNotice(actorUserId: string, id: string, dto: UpdateNoticeDto) {
+  async updateNotice(
+    actorUserId: string,
+    id: string,
+    dto: UpdateNoticeDto,
+    file?: UploadedFileInput,
+  ) {
     const existing = await this.prisma.notice.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Notice not found');
 
@@ -169,37 +232,84 @@ export class NoticesService {
     };
     await this.validateAudienceScope(audienceType, scope);
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.notice.update({
-        where: { id },
-        data: {
-          title: dto.title?.trim(),
-          body: dto.body?.trim(),
-          priority: dto.priority,
-          audienceType,
-          targetRole: audienceType === NoticeAudienceType.ROLE ? scope.targetRole : null,
-          programId: audienceType === NoticeAudienceType.PROGRAM ? scope.programId : null,
-          departmentId: audienceType === NoticeAudienceType.DEPARTMENT ? scope.departmentId : null,
-          sessionId: audienceType === NoticeAudienceType.SESSION ? scope.sessionId : null,
-          batchId: audienceType === NoticeAudienceType.BATCH ? scope.batchId : null,
-          sectionId: audienceType === NoticeAudienceType.SECTION ? scope.sectionId : null,
-          expiresAtUtc: dto.expiresAtUtc ? new Date(dto.expiresAtUtc) : undefined,
-        },
-        include: NOTICE_INCLUDE,
+    let attachmentObjectKey = existing.attachmentObjectKey;
+    let attachmentFilename = existing.attachmentFilename;
+    let attachmentMimeType = existing.attachmentMimeType;
+    let attachmentSizeBytes = existing.attachmentSizeBytes;
+    let newlyUploadedKey: string | null = null;
+
+    if (file) {
+      const validated = await this.fileValidation.validateBuffer({
+        category: 'notice_attachment',
+        buffer: file.buffer,
+        originalFilename: file.originalname,
+      });
+      const key = generateObjectKey('notice_attachment', validated.extension);
+      await this.storageProvider.putObject({
+        key,
+        body: file.buffer,
+        contentType: validated.mimeType,
+        sizeBytes: validated.sizeBytes,
+      });
+      newlyUploadedKey = key;
+      attachmentObjectKey = key;
+      attachmentFilename = file.originalname.slice(0, 255);
+      attachmentMimeType = validated.mimeType;
+      attachmentSizeBytes = validated.sizeBytes;
+    }
+
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.notice.update({
+          where: { id },
+          data: {
+            title: dto.title?.trim(),
+            body: dto.body?.trim(),
+            priority: dto.priority,
+            audienceType,
+            targetRole: audienceType === NoticeAudienceType.ROLE ? scope.targetRole : null,
+            programId: audienceType === NoticeAudienceType.PROGRAM ? scope.programId : null,
+            departmentId:
+              audienceType === NoticeAudienceType.DEPARTMENT ? scope.departmentId : null,
+            sessionId: audienceType === NoticeAudienceType.SESSION ? scope.sessionId : null,
+            batchId: audienceType === NoticeAudienceType.BATCH ? scope.batchId : null,
+            sectionId: audienceType === NoticeAudienceType.SECTION ? scope.sectionId : null,
+            expiresAtUtc: dto.expiresAtUtc ? new Date(dto.expiresAtUtc) : undefined,
+            attachmentObjectKey,
+            attachmentFilename,
+            attachmentMimeType,
+            attachmentSizeBytes,
+          },
+          include: NOTICE_INCLUDE,
+        });
+
+        await this.auditService.record(
+          {
+            actorUserId,
+            action: 'NOTICE_UPDATED',
+            entityType: 'notice',
+            entityId: id,
+            metadata: { hasAttachment: Boolean(attachmentObjectKey) },
+          },
+          tx,
+        );
+
+        return row;
       });
 
-      await this.auditService.record(
-        {
-          actorUserId,
-          action: 'NOTICE_UPDATED',
-          entityType: 'notice',
-          entityId: id,
-        },
-        tx,
-      );
+      if (newlyUploadedKey && existing.attachmentObjectKey) {
+        await this.storageProvider
+          .deleteObject(existing.attachmentObjectKey)
+          .catch(() => undefined);
+      }
 
       return updated;
-    });
+    } catch (error) {
+      if (newlyUploadedKey) {
+        await this.storageProvider.deleteObject(newlyUploadedKey).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   async setStatus(actorUserId: string, id: string, nextStatus: NoticeStatus) {
@@ -337,5 +447,102 @@ export class NoticesService {
     });
 
     return notices.sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
+  }
+
+  async getAuthorizedAttachmentDownload(actor: AuthenticatedUser, noticeId: string) {
+    const notice = await this.prisma.notice.findUnique({
+      where: { id: noticeId },
+    });
+    if (!notice || !notice.attachmentObjectKey) {
+      throw new NotFoundException('Notice attachment not found');
+    }
+
+    const canPublish = actor.permissions.includes(PERMISSIONS.NOTICE_PUBLISH);
+    if (!canPublish) {
+      const now = new Date();
+      if (
+        notice.status !== NoticeStatus.PUBLISHED ||
+        (notice.expiresAtUtc && notice.expiresAtUtc <= now)
+      ) {
+        throw new ForbiddenException('Notice is not published or has expired');
+      }
+
+      let authorized = false;
+
+      if (actor.accountStatus === AccountStatus.VERIFIED) {
+        const student = await this.prisma.studentProfile.findUnique({
+          where: { userId: actor.id },
+          select: {
+            programId: true,
+            departmentId: true,
+            sessionId: true,
+            batchId: true,
+            sectionId: true,
+          },
+        });
+        if (student) {
+          authorized =
+            notice.audienceType === NoticeAudienceType.INSTITUTION ||
+            (notice.audienceType === NoticeAudienceType.ROLE && notice.targetRole === 'STUDENT') ||
+            (notice.audienceType === NoticeAudienceType.PROGRAM &&
+              notice.programId === student.programId) ||
+            (notice.audienceType === NoticeAudienceType.DEPARTMENT &&
+              notice.departmentId === student.departmentId) ||
+            (notice.audienceType === NoticeAudienceType.SESSION &&
+              notice.sessionId === student.sessionId) ||
+            (notice.audienceType === NoticeAudienceType.BATCH &&
+              notice.batchId === student.batchId) ||
+            (notice.audienceType === NoticeAudienceType.SECTION &&
+              notice.sectionId === student.sectionId);
+        }
+      }
+
+      if (!authorized) {
+        const teacher = await this.prisma.teacherProfile.findUnique({
+          where: { userId: actor.id },
+          include: {
+            department: { select: { programId: true } },
+            assignments: {
+              where: { isActive: true },
+              select: { sectionId: true, section: { select: { batchId: true } } },
+            },
+          },
+        });
+        if (teacher && teacher.isActive) {
+          const sectionIds = new Set(teacher.assignments.map((a) => a.sectionId));
+          const batchIds = new Set(teacher.assignments.map((a) => a.section.batchId));
+          authorized =
+            notice.audienceType === NoticeAudienceType.INSTITUTION ||
+            (notice.audienceType === NoticeAudienceType.ROLE && notice.targetRole === 'TEACHER') ||
+            (notice.audienceType === NoticeAudienceType.PROGRAM &&
+              notice.programId === teacher.department.programId) ||
+            (notice.audienceType === NoticeAudienceType.DEPARTMENT &&
+              notice.departmentId === teacher.departmentId) ||
+            (notice.audienceType === NoticeAudienceType.BATCH &&
+              notice.batchId !== null &&
+              batchIds.has(notice.batchId)) ||
+            (notice.audienceType === NoticeAudienceType.SECTION &&
+              notice.sectionId !== null &&
+              sectionIds.has(notice.sectionId));
+        }
+      }
+
+      if (!authorized) {
+        throw new ForbiddenException('You are not authorized to access this notice attachment');
+      }
+    }
+
+    const downloadUrl = await this.storageProvider.getSignedReadUrl(notice.attachmentObjectKey, {
+      disposition: 'attachment',
+      purpose: 'download',
+    });
+
+    return {
+      noticeId: notice.id,
+      filename: notice.attachmentFilename,
+      mimeType: notice.attachmentMimeType,
+      sizeBytes: notice.attachmentSizeBytes,
+      downloadUrl,
+    };
   }
 }

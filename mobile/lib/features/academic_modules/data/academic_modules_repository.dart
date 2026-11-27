@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/dto/academic_module_dtos.dart';
 import '../../authentication/data/auth_repository.dart';
@@ -19,6 +21,15 @@ abstract interface class AcademicModulesRepository {
   });
   Future<List<NoticeDto>> fetchStudentNotices();
   Future<List<NoticeDto>> fetchTeacherNotices();
+  Future<Map<String, dynamic>> fetchNoticeDownload(String noticeId);
+  Future<CachedResourceResult<List<RoutineEntryDto>>> fetchStudentRoutineCached(
+    String userId,
+  );
+  Future<CachedResourceResult<StudentAttendanceSummaryDto>>
+  fetchStudentAttendanceCached(String userId);
+  Future<CachedResourceResult<List<NoticeDto>>> fetchStudentNoticesCached(
+    String userId,
+  );
   Future<List<StudyMaterialDto>> fetchStudentMaterials({
     String? subjectOfferingId,
   });
@@ -69,8 +80,23 @@ abstract interface class AcademicModulesRepository {
     required num marksAwarded,
     String? feedback,
   });
+  Future<void> reviewTeacherSubmission({
+    required String submissionId,
+    required String status,
+    String? feedback,
+  });
   Future<Map<String, dynamic>> fetchSubmissionDownload(String submissionId);
   Future<List<StudentExamResultDto>> fetchStudentResults();
+  Future<List<StudentExamScheduleDto>> fetchStudentExams();
+  Future<List<TeacherDirectoryItemDto>> fetchStudentTeachers({
+    String? departmentId,
+    String? search,
+  });
+  Future<void> updateMyPhone(String phone);
+  Future<void> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  });
   Future<List<Map<String, dynamic>>> fetchTeacherExams();
   Future<Map<String, dynamic>> fetchExamDetail(String examId);
   Future<void> submitExamMarks({
@@ -80,9 +106,25 @@ abstract interface class AcademicModulesRepository {
 }
 
 class ApiAcademicModulesRepository implements AcademicModulesRepository {
-  ApiAcademicModulesRepository(this._dio);
+  ApiAcademicModulesRepository(this._dio, [this._db]);
 
   final Dio _dio;
+  final AppDatabase? _db;
+
+  static const Duration _routineCacheTtl = Duration(hours: 24);
+  static const Duration _attendanceCacheTtl = Duration(hours: 6);
+  static const Duration _noticesCacheTtl = Duration(hours: 6);
+
+  bool _isNetworkFallbackEligible(DioException error) {
+    if (error.response != null) {
+      return false;
+    }
+    return error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.unknown;
+  }
 
   Never _rethrow(DioException error) {
     final classified = classifyDioException(error);
@@ -496,10 +538,238 @@ class ApiAcademicModulesRepository implements AcademicModulesRepository {
       _rethrow(e);
     }
   }
+
+  @override
+  Future<Map<String, dynamic>> fetchNoticeDownload(String noticeId) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/notices/$noticeId/download',
+      );
+      return res.data?['data'] as Map<String, dynamic>? ??
+          const <String, dynamic>{};
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<void> reviewTeacherSubmission({
+    required String submissionId,
+    required String status,
+    String? feedback,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/teachers/me/submissions/$submissionId/review',
+        data: <String, dynamic>{
+          'status': status,
+          if (feedback != null && feedback.trim().isNotEmpty)
+            'feedback': feedback.trim(),
+        },
+      );
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<List<StudentExamScheduleDto>> fetchStudentExams() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/students/me/exams');
+      final raw = res.data?['data'] as List<dynamic>? ?? const <dynamic>[];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(StudentExamScheduleDto.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<List<TeacherDirectoryItemDto>> fetchStudentTeachers({
+    String? departmentId,
+    String? search,
+  }) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/students/me/teachers',
+        queryParameters: <String, dynamic>{
+          if (departmentId != null && departmentId.isNotEmpty)
+            'departmentId': departmentId,
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+        },
+      );
+      final raw = res.data?['data'] as List<dynamic>? ?? const <dynamic>[];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(TeacherDirectoryItemDto.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<void> updateMyPhone(String phone) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        '/auth/me/profile',
+        data: <String, dynamic>{'phone': phone.trim()},
+      );
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<void> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/auth/me/change-password',
+        data: <String, dynamic>{
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        },
+      );
+    } on DioException catch (e) {
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<CachedResourceResult<List<RoutineEntryDto>>> fetchStudentRoutineCached(
+    String userId,
+  ) async {
+    final key = AppDatabase.scopedKey(userId, 'routine');
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/students/me/routine');
+      final raw = res.data?['data'] as List<dynamic>? ?? const <dynamic>[];
+      final items = raw
+          .whereType<Map<String, dynamic>>()
+          .map(RoutineEntryDto.fromJson)
+          .toList();
+      if (_db != null && userId.isNotEmpty) {
+        await _db.upsertCacheEntry(
+          cacheKey: key,
+          payloadJson: jsonEncode(raw),
+          cachedAtUtc: DateTime.now().toUtc(),
+        );
+      }
+      return CachedResourceResult<List<RoutineEntryDto>>(data: items);
+    } on DioException catch (e) {
+      if (_db != null && userId.isNotEmpty && _isNetworkFallbackEligible(e)) {
+        final cached = await _db.readValidCacheEntry(
+          key,
+          ttl: _routineCacheTtl,
+        );
+        if (cached != null) {
+          final raw = jsonDecode(cached.payloadJson) as List<dynamic>;
+          return CachedResourceResult<List<RoutineEntryDto>>(
+            data: raw
+                .whereType<Map<String, dynamic>>()
+                .map(RoutineEntryDto.fromJson)
+                .toList(),
+            isFromCache: true,
+            cachedAtUtc: cached.cachedAtUtc,
+          );
+        }
+      }
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<CachedResourceResult<StudentAttendanceSummaryDto>>
+  fetchStudentAttendanceCached(String userId) async {
+    final key = AppDatabase.scopedKey(userId, 'attendance');
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/students/me/attendance',
+      );
+      final data =
+          res.data?['data'] as Map<String, dynamic>? ??
+          const <String, dynamic>{};
+      final parsed = StudentAttendanceSummaryDto.fromJson(data);
+      if (_db != null && userId.isNotEmpty) {
+        await _db.upsertCacheEntry(
+          cacheKey: key,
+          payloadJson: jsonEncode(data),
+          cachedAtUtc: DateTime.now().toUtc(),
+        );
+      }
+      return CachedResourceResult<StudentAttendanceSummaryDto>(data: parsed);
+    } on DioException catch (e) {
+      if (_db != null && userId.isNotEmpty && _isNetworkFallbackEligible(e)) {
+        final cached = await _db.readValidCacheEntry(
+          key,
+          ttl: _attendanceCacheTtl,
+        );
+        if (cached != null) {
+          final data = jsonDecode(cached.payloadJson) as Map<String, dynamic>;
+          return CachedResourceResult<StudentAttendanceSummaryDto>(
+            data: StudentAttendanceSummaryDto.fromJson(data),
+            isFromCache: true,
+            cachedAtUtc: cached.cachedAtUtc,
+          );
+        }
+      }
+      _rethrow(e);
+    }
+  }
+
+  @override
+  Future<CachedResourceResult<List<NoticeDto>>> fetchStudentNoticesCached(
+    String userId,
+  ) async {
+    final key = AppDatabase.scopedKey(userId, 'notices');
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/students/me/notices');
+      final raw = res.data?['data'] as List<dynamic>? ?? const <dynamic>[];
+      final items = raw
+          .whereType<Map<String, dynamic>>()
+          .map(NoticeDto.fromJson)
+          .toList();
+      if (_db != null && userId.isNotEmpty) {
+        await _db.upsertCacheEntry(
+          cacheKey: key,
+          payloadJson: jsonEncode(raw),
+          cachedAtUtc: DateTime.now().toUtc(),
+        );
+      }
+      return CachedResourceResult<List<NoticeDto>>(data: items);
+    } on DioException catch (e) {
+      if (_db != null && userId.isNotEmpty && _isNetworkFallbackEligible(e)) {
+        final cached = await _db.readValidCacheEntry(
+          key,
+          ttl: _noticesCacheTtl,
+        );
+        if (cached != null) {
+          final raw = jsonDecode(cached.payloadJson) as List<dynamic>;
+          return CachedResourceResult<List<NoticeDto>>(
+            data: raw
+                .whereType<Map<String, dynamic>>()
+                .map(NoticeDto.fromJson)
+                .toList(),
+            isFromCache: true,
+            cachedAtUtc: cached.cachedAtUtc,
+          );
+        }
+      }
+      _rethrow(e);
+    }
+  }
 }
 
 final academicModulesRepositoryProvider = Provider<AcademicModulesRepository>((
   ref,
 ) {
-  return ApiAcademicModulesRepository(ref.watch(dioProvider));
+  return ApiAcademicModulesRepository(
+    ref.watch(dioProvider),
+    ref.watch(appDatabaseProvider),
+  );
 });

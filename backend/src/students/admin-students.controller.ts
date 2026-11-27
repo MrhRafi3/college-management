@@ -1,19 +1,35 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '../auth/decorators/auth.decorators.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { CurrentUser, RequirePermissions } from '../auth/decorators/auth.decorators.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { AccountStatus, Prisma } from '../generated/prisma/client.js';
 import { PERMISSIONS } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { QueryAdminStudentsDto } from './dto/admin-students.dto.js';
+import { QueryAdminStudentsDto, UpdateStudentEnrollmentDto } from './dto/admin-students.dto.js';
 
 @ApiTags('Admin Students')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('admin/students')
 export class AdminStudentsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
 
   @Get()
   @RequirePermissions(PERMISSIONS.STUDENT_VERIFY)
@@ -151,5 +167,131 @@ export class AdminStudentsController {
         restricted: suspendedCount,
       },
     };
+  }
+
+  @Patch(':profileId/enrollment')
+  @RequirePermissions(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  @ApiOkResponse({ description: 'Assign or update student academic cohort enrollment' })
+  async updateEnrollment(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('profileId', ParseUUIDPipe) profileId: string,
+    @Body() dto: UpdateStudentEnrollmentDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.studentProfile.findUnique({
+        where: { id: profileId },
+        select: { id: true, userId: true },
+      });
+      if (!profile) {
+        throw new NotFoundException('Student profile not found');
+      }
+
+      const [department, term, batch, section] = await Promise.all([
+        tx.department.findUnique({
+          where: { id: dto.departmentId },
+          select: { id: true, programId: true },
+        }),
+        tx.academicTerm.findUnique({
+          where: { id: dto.termId },
+          select: { id: true, sessionId: true },
+        }),
+        tx.batch.findUnique({
+          where: { id: dto.batchId },
+          select: { id: true, departmentId: true, termId: true },
+        }),
+        tx.section.findUnique({
+          where: { id: dto.sectionId },
+          select: { id: true, batchId: true },
+        }),
+      ]);
+
+      if (!department || department.programId !== dto.programId) {
+        throw new BadRequestException('Department does not belong to selected program');
+      }
+      if (!term || term.sessionId !== dto.sessionId) {
+        throw new BadRequestException('Term does not belong to selected session');
+      }
+      if (!batch || batch.departmentId !== dto.departmentId || batch.termId !== dto.termId) {
+        throw new BadRequestException('Batch does not belong to selected department and term');
+      }
+      if (!section || section.batchId !== dto.batchId) {
+        throw new BadRequestException('Section does not belong to selected batch');
+      }
+
+      const updatedProfile = await tx.studentProfile.update({
+        where: { id: profileId },
+        data: {
+          programId: dto.programId,
+          departmentId: dto.departmentId,
+          sessionId: dto.sessionId,
+          termId: dto.termId,
+          batchId: dto.batchId,
+          sectionId: dto.sectionId,
+        },
+        select: {
+          id: true,
+          program: { select: { id: true, code: true, name: true } },
+          department: { select: { id: true, code: true, name: true } },
+          session: { select: { id: true, code: true, name: true } },
+          term: { select: { id: true, name: true, sequenceOrder: true } },
+          batch: { select: { id: true, code: true, name: true } },
+          section: { select: { id: true, code: true, name: true } },
+        },
+      });
+
+      await tx.studentEnrollment.updateMany({
+        where: {
+          studentProfileId: profileId,
+          termId: { not: dto.termId },
+          isActive: true,
+        },
+        data: { isActive: false },
+      });
+
+      const enrollment = await tx.studentEnrollment.upsert({
+        where: {
+          studentProfileId_termId: {
+            studentProfileId: profileId,
+            termId: dto.termId,
+          },
+        },
+        update: {
+          sectionId: dto.sectionId,
+          isActive: true,
+        },
+        create: {
+          studentProfileId: profileId,
+          termId: dto.termId,
+          sectionId: dto.sectionId,
+          isActive: true,
+        },
+      });
+
+      await this.auditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'STUDENT_ENROLLMENT_UPDATED',
+          entityType: 'student_enrollment',
+          entityId: enrollment.id,
+          metadata: {
+            studentProfileId: profileId,
+            sectionId: dto.sectionId,
+            termId: dto.termId,
+          },
+        },
+        tx,
+      );
+
+      return {
+        profileId: updatedProfile.id,
+        enrollmentId: enrollment.id,
+        program: updatedProfile.program,
+        department: updatedProfile.department,
+        session: updatedProfile.session,
+        term: updatedProfile.term,
+        batch: updatedProfile.batch,
+        section: updatedProfile.section,
+      };
+    });
   }
 }

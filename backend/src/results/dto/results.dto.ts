@@ -109,6 +109,12 @@ export class CreateExamDto {
   @IsDateString()
   examDateUtc?: string;
 
+  @ApiPropertyOptional({ type: String, maxLength: 120, example: 'Room 302 / Main Hall' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  venue?: string;
+
   @ApiProperty({ type: [ExamComponentInputDto] })
   @IsArray()
   @ArrayMinSize(1)

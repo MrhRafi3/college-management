@@ -1,3 +1,35 @@
+class RoutineExceptionDto {
+  const RoutineExceptionDto({
+    required this.id,
+    required this.exceptionDate,
+    required this.type,
+    this.reason,
+    this.overrideStartTime,
+    this.overrideEndTime,
+    this.overrideRoom,
+  });
+
+  final String id;
+  final String exceptionDate;
+  final String type;
+  final String? reason;
+  final String? overrideStartTime;
+  final String? overrideEndTime;
+  final String? overrideRoom;
+
+  factory RoutineExceptionDto.fromJson(Map<String, dynamic> json) {
+    return RoutineExceptionDto(
+      id: (json['id'] as String?) ?? '',
+      exceptionDate: (json['exceptionDate'] as String?) ?? '',
+      type: (json['type'] as String?) ?? 'CANCELLED',
+      reason: json['reason'] as String?,
+      overrideStartTime: json['overrideStartTime'] as String?,
+      overrideEndTime: json['overrideEndTime'] as String?,
+      overrideRoom: json['overrideRoom'] as String?,
+    );
+  }
+}
+
 class RoutineEntryDto {
   const RoutineEntryDto({
     required this.id,
@@ -9,6 +41,7 @@ class RoutineEntryDto {
     required this.subjectName,
     required this.teacherName,
     required this.sectionName,
+    this.exceptions = const <RoutineExceptionDto>[],
   });
 
   final String id;
@@ -20,6 +53,7 @@ class RoutineEntryDto {
   final String subjectName;
   final String teacherName;
   final String sectionName;
+  final List<RoutineExceptionDto> exceptions;
 
   factory RoutineEntryDto.fromJson(Map<String, dynamic> json) {
     final subject =
@@ -31,6 +65,8 @@ class RoutineEntryDto {
         const <String, dynamic>{};
     final teacherUser =
         teacher['user'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final rawExceptions =
+        json['exceptions'] as List<dynamic>? ?? const <dynamic>[];
     return RoutineEntryDto(
       id: (json['id'] as String?) ?? '',
       weekday: (json['weekday'] as String?) ?? '',
@@ -41,6 +77,10 @@ class RoutineEntryDto {
       subjectName: (subject['name'] as String?) ?? '',
       teacherName: (teacherUser['fullName'] as String?) ?? '',
       sectionName: (section['name'] as String?) ?? '',
+      exceptions: rawExceptions
+          .whereType<Map<String, dynamic>>()
+          .map(RoutineExceptionDto.fromJson)
+          .toList(),
     );
   }
 }
@@ -125,6 +165,9 @@ class NoticeDto {
     required this.priority,
     required this.audienceType,
     this.publishedAtUtc,
+    this.attachmentFilename,
+    this.attachmentMimeType,
+    this.attachmentSizeBytes,
   });
 
   final String id;
@@ -133,6 +176,9 @@ class NoticeDto {
   final String priority;
   final String audienceType;
   final String? publishedAtUtc;
+  final String? attachmentFilename;
+  final String? attachmentMimeType;
+  final int? attachmentSizeBytes;
 
   factory NoticeDto.fromJson(Map<String, dynamic> json) {
     return NoticeDto(
@@ -142,6 +188,9 @@ class NoticeDto {
       priority: (json['priority'] as String?) ?? 'NORMAL',
       audienceType: (json['audienceType'] as String?) ?? 'INSTITUTION',
       publishedAtUtc: json['publishedAtUtc'] as String?,
+      attachmentFilename: json['attachmentFilename'] as String?,
+      attachmentMimeType: json['attachmentMimeType'] as String?,
+      attachmentSizeBytes: (json['attachmentSizeBytes'] as num?)?.toInt(),
     );
   }
 }
@@ -347,4 +396,125 @@ class StudentExamResultDto {
           .toList(),
     );
   }
+}
+
+class StudentExamScheduleDto {
+  const StudentExamScheduleDto({
+    required this.id,
+    required this.title,
+    required this.subjectCode,
+    required this.subjectName,
+    required this.termName,
+    required this.sectionName,
+    this.examDateUtc,
+    this.venue,
+  });
+
+  final String id;
+  final String title;
+  final String subjectCode;
+  final String subjectName;
+  final String termName;
+  final String sectionName;
+  final String? examDateUtc;
+  final String? venue;
+
+  factory StudentExamScheduleDto.fromJson(Map<String, dynamic> json) {
+    final subject =
+        json['subject'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final term =
+        json['term'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final section =
+        json['section'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    return StudentExamScheduleDto(
+      id: (json['id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      subjectCode: (subject['code'] as String?) ?? '',
+      subjectName: (subject['name'] as String?) ?? '',
+      termName: (term['name'] as String?) ?? '',
+      sectionName: (section['name'] as String?) ?? '',
+      examDateUtc: json['examDateUtc'] as String?,
+      venue: json['venue'] as String?,
+    );
+  }
+}
+
+class TeacherAssignedSubjectDto {
+  const TeacherAssignedSubjectDto({
+    required this.subjectCode,
+    required this.subjectName,
+    required this.sectionName,
+    required this.termName,
+  });
+
+  final String subjectCode;
+  final String subjectName;
+  final String sectionName;
+  final String termName;
+
+  factory TeacherAssignedSubjectDto.fromJson(Map<String, dynamic> json) {
+    final subject =
+        json['subject'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final section =
+        json['section'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final term =
+        json['term'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    return TeacherAssignedSubjectDto(
+      subjectCode: (subject['code'] as String?) ?? '',
+      subjectName: (subject['name'] as String?) ?? '',
+      sectionName: (section['name'] as String?) ?? '',
+      termName: (term['name'] as String?) ?? '',
+    );
+  }
+}
+
+class TeacherDirectoryItemDto {
+  const TeacherDirectoryItemDto({
+    required this.id,
+    required this.fullName,
+    required this.designation,
+    required this.departmentCode,
+    required this.departmentName,
+    this.qualification,
+    this.assignedSubjects = const <TeacherAssignedSubjectDto>[],
+  });
+
+  final String id;
+  final String fullName;
+  final String designation;
+  final String? qualification;
+  final String departmentCode;
+  final String departmentName;
+  final List<TeacherAssignedSubjectDto> assignedSubjects;
+
+  factory TeacherDirectoryItemDto.fromJson(Map<String, dynamic> json) {
+    final dept =
+        json['department'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final rawSubjects =
+        json['assignedSubjects'] as List<dynamic>? ?? const <dynamic>[];
+    return TeacherDirectoryItemDto(
+      id: (json['id'] as String?) ?? '',
+      fullName: (json['fullName'] as String?) ?? '',
+      designation: (json['designation'] as String?) ?? '',
+      qualification: json['qualification'] as String?,
+      departmentCode: (dept['code'] as String?) ?? '',
+      departmentName: (dept['name'] as String?) ?? '',
+      assignedSubjects: rawSubjects
+          .whereType<Map<String, dynamic>>()
+          .map(TeacherAssignedSubjectDto.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class CachedResourceResult<T> {
+  const CachedResourceResult({
+    required this.data,
+    this.isFromCache = false,
+    this.cachedAtUtc,
+  });
+
+  final T data;
+  final bool isFromCache;
+  final DateTime? cachedAtUtc;
 }

@@ -15,6 +15,7 @@ import {
   proxyFetch,
   type AcademicOverviewPayload,
   type RoutineEntryItem,
+  type RoutineExceptionItem,
   type TeacherListItem,
 } from '@/lib/proxy-client';
 
@@ -49,6 +50,15 @@ export default function RoutinePage() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [exceptions, setExceptions] = useState<RoutineExceptionItem[]>([]);
+  const [exEntryId, setExEntryId] = useState('');
+  const [exDate, setExDate] = useState('');
+  const [exType, setExType] = useState<'CANCELLED' | 'RESCHEDULED'>('CANCELLED');
+  const [exReason, setExReason] = useState('');
+  const [exStartTime, setExStartTime] = useState('11:00');
+  const [exEndTime, setExEndTime] = useState('12:00');
+  const [exRoom, setExRoom] = useState('');
+
   const loadRoutine = useCallback(async (secId: string, tId: string, st: string) => {
     const params = new URLSearchParams();
     if (secId) params.set('sectionId', secId);
@@ -68,7 +78,8 @@ export default function RoutinePage() {
       proxyFetch<AcademicOverviewPayload>('admin/academics/overview'),
       proxyFetch<TeacherListItem[]>('admin/teachers'),
       proxyFetch<RoutineEntryItem[]>('admin/routine'),
-    ]).then(([aRes, tRes, rRes]) => {
+      proxyFetch<RoutineExceptionItem[]>('admin/routine/exceptions'),
+    ]).then(([aRes, tRes, rRes, exRes]) => {
       if (!active) return;
       if (aRes.success) {
         setOverview(aRes.data);
@@ -88,6 +99,10 @@ export default function RoutinePage() {
       }
       if (rRes.success) {
         setEntries(rRes.data);
+        setExEntryId(rRes.data[0]?.id ?? '');
+      }
+      if (exRes.success) {
+        setExceptions(exRes.data);
       }
       setLoading(false);
     });
@@ -95,6 +110,59 @@ export default function RoutinePage() {
       active = false;
     };
   }, []);
+
+  async function reloadExceptions() {
+    const res = await proxyFetch<RoutineExceptionItem[]>('admin/routine/exceptions');
+    if (res.success) {
+      setExceptions(res.data);
+    }
+  }
+
+  async function handleCreateException(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!exEntryId || !exDate) return;
+    setBanner(null);
+    setBusy(true);
+    const res = await proxyFetch<RoutineExceptionItem>(`admin/routine/${exEntryId}/exceptions`, {
+      method: 'POST',
+      body: JSON.stringify({
+        exceptionDate: exDate,
+        type: exType,
+        reason: exReason.trim() || undefined,
+        ...(exType === 'RESCHEDULED'
+          ? {
+              overrideStartTime: exStartTime,
+              overrideEndTime: exEndTime,
+              overrideRoom: exRoom.trim() || undefined,
+            }
+          : {}),
+      }),
+    });
+    setBusy(false);
+    if (!res.success) {
+      setBanner({ kind: 'error', text: res.error.message });
+      return;
+    }
+    setExReason('');
+    setExRoom('');
+    setBanner({ kind: 'success', text: `Schedule exception (${exType}) created.` });
+    await reloadExceptions();
+  }
+
+  async function handleDeleteException(exceptionId: string) {
+    setBanner(null);
+    setBusy(true);
+    const res = await proxyFetch<{ deleted: boolean }>(`admin/routine/exceptions/${exceptionId}`, {
+      method: 'DELETE',
+    });
+    setBusy(false);
+    if (!res.success) {
+      setBanner({ kind: 'error', text: res.error.message });
+      return;
+    }
+    setBanner({ kind: 'success', text: 'Schedule exception removed.' });
+    await reloadExceptions();
+  }
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -424,6 +492,119 @@ export default function RoutinePage() {
                 </ul>
               </section>
             )}
+
+            <section className="space-y-4 rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Schedule Exceptions ({exceptions.length})
+              </h2>
+              <form
+                onSubmit={(e) => void handleCreateException(e)}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-6"
+              >
+                <select
+                  aria-label="Exception Routine Entry"
+                  value={exEntryId}
+                  onChange={(e) => setExEntryId(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
+                >
+                  {entries.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.weekday} {entry.startTime} • {entry.subject.code} ({entry.section.code}
+                      )
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  aria-label="Exception Date"
+                  type="date"
+                  value={exDate}
+                  onChange={(e) => setExDate(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <select
+                  aria-label="Exception Type"
+                  value={exType}
+                  onChange={(e) => setExType(e.target.value as 'CANCELLED' | 'RESCHEDULED')}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="CANCELLED">CANCELLED</option>
+                  <option value="RESCHEDULED">RESCHEDULED</option>
+                </select>
+                <input
+                  placeholder="Reason (optional)"
+                  value={exReason}
+                  onChange={(e) => setExReason(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:col-span-2"
+                />
+                {exType === 'RESCHEDULED' && (
+                  <>
+                    <input
+                      required
+                      aria-label="Override Start Time"
+                      type="time"
+                      value={exStartTime}
+                      onChange={(e) => setExStartTime(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      required
+                      aria-label="Override End Time"
+                      type="time"
+                      value={exEndTime}
+                      onChange={(e) => setExEndTime(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      placeholder="Override Room (optional)"
+                      value={exRoom}
+                      onChange={(e) => setExRoom(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:col-span-2"
+                    />
+                  </>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy || entries.length === 0}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Add Exception
+                </button>
+              </form>
+
+              {exceptions.length > 0 && (
+                <ul className="divide-y divide-slate-200 text-xs">
+                  {exceptions.map((ex) => (
+                    <li
+                      key={ex.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-900">
+                          {new Date(ex.exceptionDate).toISOString().slice(0, 10)}
+                        </span>{' '}
+                        <StatusBadge status={ex.type} />{' '}
+                        <span className="text-slate-700">
+                          {ex.routineEntry?.subject.code} ({ex.routineEntry?.section.code})
+                          {ex.type === 'RESCHEDULED'
+                            ? ` → ${ex.overrideStartTime}–${ex.overrideEndTime} (${ex.overrideRoom ?? ex.routineEntry?.room})`
+                            : ''}
+                        </span>
+                        {ex.reason && <span className="ml-2 text-slate-500">• {ex.reason}</span>}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleDeleteException(ex.id)}
+                        className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </>
         )}
 

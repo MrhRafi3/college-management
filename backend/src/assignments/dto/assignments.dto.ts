@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -13,7 +14,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { AssignmentStatus } from '../../generated/prisma/client.js';
+import { AssignmentStatus, SubmissionStatus } from '../../generated/prisma/client.js';
 
 export class CreateAssignmentDto {
   @ApiProperty({ type: String })
@@ -73,6 +74,21 @@ export class GradeSubmissionDto {
   @IsNumber()
   @Min(0)
   marksAwarded!: number;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  feedback?: string;
+}
+
+export class ReviewSubmissionDto {
+  @ApiProperty({
+    enum: [SubmissionStatus.UNDER_REVIEW, SubmissionStatus.RETURNED_FOR_REVISION],
+    enumName: 'ReviewSubmissionStatus',
+  })
+  @IsIn([SubmissionStatus.UNDER_REVIEW, SubmissionStatus.RETURNED_FOR_REVISION])
+  status!: 'UNDER_REVIEW' | 'RETURNED_FOR_REVISION';
 
   @ApiPropertyOptional({ type: String })
   @IsOptional()

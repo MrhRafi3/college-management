@@ -39,6 +39,8 @@ export default function ResultsPage() {
   const [examOfferingId, setExamOfferingId] = useState('');
   const [examTitle, setExamTitle] = useState('');
   const [examScaleId, setExamScaleId] = useState('');
+  const [examDate, setExamDate] = useState('');
+  const [examVenue, setExamVenue] = useState('');
   const [compName, setCompName] = useState('Final Exam');
   const [compMax, setCompMax] = useState('100');
 
@@ -119,6 +121,8 @@ export default function ResultsPage() {
         subjectOfferingId: examOfferingId,
         title: examTitle.trim(),
         gradingScaleId: examScaleId || undefined,
+        examDateUtc: examDate ? new Date(examDate).toISOString() : undefined,
+        venue: examVenue.trim() || undefined,
         components: [{ name: compName.trim(), maxMarks: Number(compMax), sequenceOrder: 1 }],
       }),
     });
@@ -128,6 +132,8 @@ export default function ResultsPage() {
       return;
     }
     setExamTitle('');
+    setExamDate('');
+    setExamVenue('');
     setBanner({ kind: 'success', text: 'Exam created as DRAFT.' });
     await reloadAll();
   }
@@ -366,6 +372,22 @@ export default function ResultsPage() {
                     className="rounded-lg border border-slate-300 px-3 py-1.5"
                   />
                 </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <input
+                    aria-label="Exam Date & Time"
+                    type="datetime-local"
+                    value={examDate}
+                    onChange={(e) => setExamDate(e.target.value)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5"
+                  />
+                  <input
+                    aria-label="Exam Venue"
+                    placeholder="Room / Venue (e.g. Room 302)"
+                    value={examVenue}
+                    onChange={(e) => setExamVenue(e.target.value)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={busy}
@@ -397,6 +419,10 @@ export default function ResultsPage() {
                             <p className="font-semibold text-slate-900">{ex.title}</p>
                             <p className="text-slate-600">
                               {ex.subject.code} • {ex.section.name} • {ex.term.name}
+                              {ex.venue ? ` • ${ex.venue}` : ''}
+                              {ex.examDateUtc
+                                ? ` • ${new Date(ex.examDateUtc).toLocaleDateString()}`
+                                : ''}
                             </p>
                           </div>
                           <StatusBadge status={ex.status} />

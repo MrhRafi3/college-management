@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/saic_tokens.dart';
+import '../../../core/network/download_launcher.dart';
 import '../../../core/network/dto/auth_dtos.dart';
 import '../../../core/widgets/saic_cards.dart';
 import '../../../core/widgets/saic_dialogs.dart';
@@ -423,15 +424,11 @@ class TeacherAssignmentsScreen extends ConsumerWidget {
                                 final dl = await ref
                                     .read(academicModulesRepositoryProvider)
                                     .fetchSubmissionDownload(subId);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Authorized download ready: ${dl['filename'] ?? attachName}',
-                                      ),
-                                    ),
-                                  );
-                                }
+                                await ref
+                                    .read(downloadLauncherProvider)
+                                    .launchDownload(
+                                      (dl['downloadUrl'] as String?) ?? '',
+                                    );
                               } catch (err) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(

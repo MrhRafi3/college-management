@@ -22,6 +22,7 @@ dependencies:
   material_ui: ^1.1.0
   riverpod_annotation: ^4.0.8
   file_picker: ^13.4.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

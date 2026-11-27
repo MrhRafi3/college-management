@@ -96,8 +96,16 @@ enum AssignmentStatus {
 
 enum SubmissionStatus {
   SUBMITTED
+  LATE_SUBMITTED
+  UNDER_REVIEW
+  RETURNED_FOR_REVISION
   RESUBMITTED
   GRADED
+}
+
+enum RoutineExceptionType {
+  CANCELLED
+  RESCHEDULED
 }
 
 enum ExamStatus {
@@ -622,12 +630,34 @@ model RoutineEntry {
   batch             Batch           @relation(fields: [batchId], references: [id], onDelete: Restrict)
   section           Section         @relation(fields: [sectionId], references: [id], onDelete: Restrict)
   subject           Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  teacherProfile    TeacherProfile  @relation(fields: [teacherProfileId], references: [id], onDelete: Restrict)
+  teacherProfile    TeacherProfile     @relation(fields: [teacherProfileId], references: [id], onDelete: Restrict)
+  exceptions        RoutineException[]
 
   @@index([sectionId, termId, weekday, status])
   @@index([teacherProfileId, termId, weekday, status])
   @@index([termId, weekday, room, status])
   @@map("routine_entries")
+}
+
+model RoutineException {
+  id                String               @id @default(uuid()) @db.Uuid
+  routineEntryId    String               @db.Uuid
+  exceptionDate     DateTime             @db.Date
+  type              RoutineExceptionType
+  reason            String?              @db.VarChar(255)
+  overrideStartTime String?              @db.VarChar(5)
+  overrideEndTime   String?              @db.VarChar(5)
+  overrideStartMinute Int?
+  overrideEndMinute Int?
+  overrideRoom      String?              @db.VarChar(64)
+  createdById       String?              @db.Uuid
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+  routineEntry      RoutineEntry         @relation(fields: [routineEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([routineEntryId, exceptionDate])
+  @@index([exceptionDate, type])
+  @@map("routine_exceptions")
 }
 
 model AttendanceSession {
@@ -688,9 +718,13 @@ model Notice {
   sessionId      String?            @db.Uuid
   batchId        String?            @db.Uuid
   sectionId      String?            @db.Uuid
-  publishedAtUtc DateTime?          @db.Timestamptz(3)
-  expiresAtUtc   DateTime?          @db.Timestamptz(3)
-  createdById    String             @db.Uuid
+  publishedAtUtc      DateTime?          @db.Timestamptz(3)
+  expiresAtUtc        DateTime?          @db.Timestamptz(3)
+  attachmentObjectKey String?            @db.VarChar(512)
+  attachmentFilename  String?            @db.VarChar(255)
+  attachmentMimeType  String?            @db.VarChar(120)
+  attachmentSizeBytes Int?
+  createdById         String             @db.Uuid
   createdAt      DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
   institution    Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
@@ -836,6 +870,7 @@ model Exam {
   subjectId         String          @db.Uuid
   gradingScaleId    String?         @db.Uuid
   examDateUtc       DateTime?       @db.Timestamptz(3)
+  venue             String?         @db.VarChar(120)
   status            ExamStatus      @default(DRAFT)
   publishedAtUtc    DateTime?       @db.Timestamptz(3)
   archivedAtUtc     DateTime?       @db.Timestamptz(3)

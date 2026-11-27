@@ -8,7 +8,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { RoutineStatus, Weekday } from '../../generated/prisma/client.js';
+import { RoutineExceptionType, RoutineStatus, Weekday } from '../../generated/prisma/client.js';
 
 export class CreateRoutineEntryDto {
   @ApiProperty({ type: String })
@@ -111,4 +111,44 @@ export class QueryRoutineDto {
   @IsOptional()
   @IsEnum(Weekday)
   weekday?: Weekday;
+}
+
+export class CreateRoutineExceptionDto {
+  @ApiProperty({ type: String, example: '2026-12-01', description: 'YYYY-MM-DD' })
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'exceptionDate must be YYYY-MM-DD' })
+  exceptionDate!: string;
+
+  @ApiProperty({ enum: RoutineExceptionType, enumName: 'RoutineExceptionType' })
+  @IsEnum(RoutineExceptionType)
+  type!: RoutineExceptionType;
+
+  @ApiPropertyOptional({ type: String, maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  reason?: string;
+
+  @ApiPropertyOptional({ type: String, example: '11:00', description: 'Required for RESCHEDULED' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'overrideStartTime must be HH:mm (00:00–23:59)',
+  })
+  overrideStartTime?: string;
+
+  @ApiPropertyOptional({ type: String, example: '12:00', description: 'Required for RESCHEDULED' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'overrideEndTime must be HH:mm (00:00–23:59)',
+  })
+  overrideEndTime?: string;
+
+  @ApiPropertyOptional({ type: String, maxLength: 64 })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  overrideRoom?: string;
 }

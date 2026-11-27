@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/role_shell_scaffold.dart';
+import '../../features/academics/presentation/teacher_directory_screen.dart';
 import '../../features/assignments/presentation/student_assignments_screen.dart';
 import '../../features/attendance/presentation/student_attendance_screen.dart';
 import '../../features/authentication/application/auth_controller.dart';
@@ -14,6 +15,7 @@ import '../../features/dashboard/presentation/student_home_screen.dart';
 import '../../features/notices/presentation/notices_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/resources/presentation/study_materials_screen.dart';
+import '../../features/results/presentation/student_exam_schedule_screen.dart';
 import '../../features/results/presentation/student_results_screen.dart';
 import '../../features/routine/presentation/routine_screen.dart';
 import '../../features/teacher/presentation/teacher_assignments_screen.dart';
@@ -139,6 +141,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'results',
                     builder: (context, state) => const StudentResultsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'exams',
+                    builder: (context, state) =>
+                        const StudentExamScheduleScreen(),
+                  ),
+                  GoRoute(
+                    path: 'teachers',
+                    builder: (context, state) => const TeacherDirectoryScreen(),
                   ),
                 ],
               ),

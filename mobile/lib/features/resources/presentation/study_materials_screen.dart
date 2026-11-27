@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/saic_tokens.dart';
+import '../../../core/network/download_launcher.dart';
 import '../../../core/network/dto/academic_module_dtos.dart';
 import '../../../core/widgets/saic_app_bar.dart';
 import '../../../core/widgets/saic_cards.dart';
@@ -36,10 +37,12 @@ class _StudyMaterialsScreenState extends ConsumerState<StudyMaterialsScreen> {
       final result = await ref
           .read(academicModulesRepositoryProvider)
           .fetchMaterialDownload(item.id);
+      final url = (result['downloadUrl'] as String?) ?? '';
+      await ref.read(downloadLauncherProvider).launchDownload(url);
       if (!mounted) return;
       final filename = (result['filename'] as String?) ?? item.originalFilename;
       setState(() {
-        _statusMessage = 'Authorized download ready: $filename';
+        _statusMessage = filename;
       });
     } catch (err) {
       if (!mounted) return;

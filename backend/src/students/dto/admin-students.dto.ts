@@ -40,3 +40,23 @@ export class QueryAdminStudentsDto {
   @Max(100)
   limit?: number = 20;
 }
+
+export class UpdateStudentEnrollmentDto {
+  @IsUUID()
+  programId!: string;
+
+  @IsUUID()
+  departmentId!: string;
+
+  @IsUUID()
+  sessionId!: string;
+
+  @IsUUID()
+  termId!: string;
+
+  @IsUUID()
+  batchId!: string;
+
+  @IsUUID()
+  sectionId!: string;
+}

@@ -27,6 +27,7 @@ import {
   CreateAssignmentDto,
   GradeSubmissionDto,
   QueryAssignmentsDto,
+  ReviewSubmissionDto,
   SubmitAssignmentDto,
 } from './dto/assignments.dto.js';
 
@@ -94,6 +95,18 @@ export class AssignmentsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.assignmentsService.listSubmissionsForTeacher(user.id, id);
+  }
+
+  @Post('teachers/me/submissions/:submissionId/review')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ASSIGNMENT_GRADE)
+  reviewSubmission(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('submissionId', ParseUUIDPipe) submissionId: string,
+    @Body() dto: ReviewSubmissionDto,
+  ) {
+    return this.assignmentsService.reviewSubmission(user.id, submissionId, dto);
   }
 
   @Post('teachers/me/submissions/:submissionId/grade')

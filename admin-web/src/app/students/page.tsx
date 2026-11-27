@@ -38,15 +38,28 @@ export default function StudentsPage() {
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState<AdminStudentsResponse | null>(null);
+  const [overview, setOverview] = useState<AcademicOverviewPayload | null>(null);
   const [departments, setDepartments] = useState<AcademicOverviewPayload['departments']>([]);
   const [selected, setSelected] = useState<AdminStudentListItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [enrollBusy, setEnrollBusy] = useState(false);
+  const [enrollBanner, setEnrollBanner] = useState<{
+    kind: 'error' | 'success';
+    text: string;
+  } | null>(null);
+  const [enrollProgramId, setEnrollProgramId] = useState('');
+  const [enrollDeptId, setEnrollDeptId] = useState('');
+  const [enrollSessionId, setEnrollSessionId] = useState('');
+  const [enrollTermId, setEnrollTermId] = useState('');
+  const [enrollBatchId, setEnrollBatchId] = useState('');
+  const [enrollSectionId, setEnrollSectionId] = useState('');
 
   useEffect(() => {
     let active = true;
     void proxyFetch<AcademicOverviewPayload>('admin/academics/overview').then((res) => {
       if (active && res.success) {
+        setOverview(res.data);
         setDepartments(res.data.departments);
       }
     });
@@ -54,6 +67,68 @@ export default function StudentsPage() {
       active = false;
     };
   }, []);
+
+  function selectStudent(student: AdminStudentListItem) {
+    setSelected(student);
+    setEnrollBanner(null);
+    setEnrollProgramId(student.program.id);
+    setEnrollDeptId(student.department.id);
+    setEnrollSessionId(student.session.id);
+    setEnrollTermId(student.term.id);
+    setEnrollBatchId(student.batch.id);
+    setEnrollSectionId(student.section.id);
+  }
+
+  async function handleUpdateEnrollment(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selected) return;
+    setEnrollBanner(null);
+    setEnrollBusy(true);
+    const res = await proxyFetch<{
+      program: AdminStudentListItem['program'];
+      department: AdminStudentListItem['department'];
+      session: AdminStudentListItem['session'];
+      term: AdminStudentListItem['term'];
+      batch: AdminStudentListItem['batch'];
+      section: AdminStudentListItem['section'];
+    }>(`admin/students/${selected.profileId}/enrollment`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        programId: enrollProgramId,
+        departmentId: enrollDeptId,
+        sessionId: enrollSessionId,
+        termId: enrollTermId,
+        batchId: enrollBatchId,
+        sectionId: enrollSectionId,
+      }),
+    });
+    setEnrollBusy(false);
+    if (!res.success) {
+      setEnrollBanner({ kind: 'error', text: res.error.message });
+      return;
+    }
+    const updatedStudent: AdminStudentListItem = {
+      ...selected,
+      program: res.data.program,
+      department: res.data.department,
+      session: res.data.session,
+      term: res.data.term,
+      batch: res.data.batch,
+      section: res.data.section,
+    };
+    setSelected(updatedStudent);
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((item) =>
+              item.profileId === selected.profileId ? updatedStudent : item,
+            ),
+          }
+        : prev,
+    );
+    setEnrollBanner({ kind: 'success', text: 'Student enrollment updated.' });
+  }
 
   useEffect(() => {
     let active = true;
@@ -232,7 +307,7 @@ export default function StudentsPage() {
                           <td className="px-4 py-3 text-right">
                             <button
                               type="button"
-                              onClick={() => setSelected(student)}
+                              onClick={() => selectStudent(student)}
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                             >
                               View Profile
@@ -322,6 +397,148 @@ export default function StudentsPage() {
                       Inspect College ID in Verification Queue
                     </Link>
                   </div>
+                )}
+
+                {overview && (
+                  <form
+                    onSubmit={(e) => void handleUpdateEnrollment(e)}
+                    className="space-y-2.5 border-t border-slate-200 pt-3 text-xs"
+                  >
+                    <h3 className="font-semibold text-slate-900">Manage Enrollment</h3>
+                    {enrollBanner && (
+                      <ErrorBanner kind={enrollBanner.kind} message={enrollBanner.text} />
+                    )}
+                    <select
+                      aria-label="Enrollment Program"
+                      value={enrollProgramId}
+                      onChange={(e) => {
+                        const nextProg = e.target.value;
+                        setEnrollProgramId(nextProg);
+                        const firstDept = overview.departments.find(
+                          (d) => d.programId === nextProg,
+                        );
+                        setEnrollDeptId(firstDept?.id ?? '');
+                        setEnrollBatchId('');
+                        setEnrollSectionId('');
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    >
+                      {overview.programs.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.code} — {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Enrollment Department"
+                      value={enrollDeptId}
+                      onChange={(e) => {
+                        setEnrollDeptId(e.target.value);
+                        setEnrollBatchId('');
+                        setEnrollSectionId('');
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    >
+                      <option value="">Select Department</option>
+                      {overview.departments
+                        .filter((d) => !enrollProgramId || d.programId === enrollProgramId)
+                        .map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.code} — {d.name}
+                          </option>
+                        ))}
+                    </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label="Enrollment Session"
+                        value={enrollSessionId}
+                        onChange={(e) => {
+                          const nextSess = e.target.value;
+                          setEnrollSessionId(nextSess);
+                          const firstTerm = overview.terms.find((t) => t.sessionId === nextSess);
+                          setEnrollTermId(firstTerm?.id ?? '');
+                          setEnrollBatchId('');
+                          setEnrollSectionId('');
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                      >
+                        {overview.sessions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.code}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Enrollment Term"
+                        value={enrollTermId}
+                        onChange={(e) => setEnrollTermId(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                      >
+                        <option value="">Select Term</option>
+                        {overview.terms
+                          .filter((t) => !enrollSessionId || t.sessionId === enrollSessionId)
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label="Enrollment Batch"
+                        value={enrollBatchId}
+                        onChange={(e) => {
+                          setEnrollBatchId(e.target.value);
+                          setEnrollSectionId('');
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                      >
+                        <option value="">Select Batch</option>
+                        {overview.batches
+                          .filter(
+                            (b) =>
+                              (!enrollDeptId || b.departmentId === enrollDeptId) &&
+                              (!enrollSessionId || b.sessionId === enrollSessionId),
+                          )
+                          .map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.code}
+                            </option>
+                          ))}
+                      </select>
+                      <select
+                        aria-label="Enrollment Section"
+                        value={enrollSectionId}
+                        onChange={(e) => setEnrollSectionId(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                      >
+                        <option value="">Select Section</option>
+                        {overview.sections
+                          .filter((s) => !enrollBatchId || s.batchId === enrollBatchId)
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={
+                        enrollBusy ||
+                        !enrollProgramId ||
+                        !enrollDeptId ||
+                        !enrollSessionId ||
+                        !enrollTermId ||
+                        !enrollBatchId ||
+                        !enrollSectionId
+                      }
+                      className="w-full rounded-lg bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {enrollBusy ? 'Saving Enrollment...' : 'Update Enrollment'}
+                    </button>
+                  </form>
                 )}
               </div>
             )}

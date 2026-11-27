@@ -206,6 +206,27 @@ export interface AuditLogEntry {
   } | null;
 }
 
+export interface RoutineExceptionItem {
+  id: string;
+  routineEntryId: string;
+  exceptionDate: string;
+  type: 'CANCELLED' | 'RESCHEDULED';
+  reason: string | null;
+  overrideStartTime: string | null;
+  overrideEndTime: string | null;
+  overrideRoom: string | null;
+  routineEntry?: {
+    id: string;
+    weekday: string;
+    startTime: string;
+    endTime: string;
+    room: string;
+    subject: { id: string; code: string; name: string };
+    section: { id: string; code: string; name: string };
+    teacherProfile: { id: string; user: { fullName: string } };
+  };
+}
+
 export interface RoutineEntryItem {
   id: string;
   subjectOfferingId: string;
@@ -227,6 +248,7 @@ export interface RoutineEntryItem {
   batch: { id: string; code: string; name: string };
   section: { id: string; code: string; name: string };
   teacherProfile: { id: string; designation: string; user: { id: string; fullName: string } };
+  exceptions?: RoutineExceptionItem[];
 }
 
 export interface AttendanceSessionSummary {
@@ -277,6 +299,9 @@ export interface NoticeItem {
   targetRole: string | null;
   publishedAtUtc: string | null;
   expiresAtUtc: string | null;
+  attachmentFilename?: string | null;
+  attachmentMimeType?: string | null;
+  attachmentSizeBytes?: number | null;
   createdAt: string;
   program?: AcademicRef | null;
   department?: AcademicRef | null;
@@ -338,6 +363,7 @@ export interface ExamItem {
   title: string;
   status: 'DRAFT' | 'REVIEW' | 'PUBLISHED' | 'ARCHIVED';
   examDateUtc: string | null;
+  venue?: string | null;
   program: AcademicRef;
   department: AcademicRef;
   term: { id: string; name: string };

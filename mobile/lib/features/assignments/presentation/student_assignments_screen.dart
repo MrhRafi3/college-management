@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/saic_tokens.dart';
+import '../../../core/network/download_launcher.dart';
 import '../../../core/network/dto/academic_module_dtos.dart';
 import '../../../core/widgets/saic_cards.dart';
 import '../../../core/widgets/saic_states.dart';
@@ -222,6 +223,9 @@ class StudentAssignmentsScreen extends ConsumerWidget {
                               label: sub?.status ?? 'PENDING',
                               tone: sub?.status == 'GRADED'
                                   ? SaicTone.success
+                                  : sub?.status == 'RETURNED_FOR_REVISION' ||
+                                        sub?.status == 'LATE_SUBMITTED'
+                                  ? SaicTone.warning
                                   : sub != null
                                   ? SaicTone.info
                                   : SaicTone.warning,
@@ -247,15 +251,11 @@ class StudentAssignmentsScreen extends ConsumerWidget {
                                 final dl = await ref
                                     .read(academicModulesRepositoryProvider)
                                     .fetchSubmissionDownload(sub.id);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Authorized download ready: ${dl['filename'] ?? sub.attachmentFilename}',
-                                      ),
-                                    ),
-                                  );
-                                }
+                                await ref
+                                    .read(downloadLauncherProvider)
+                                    .launchDownload(
+                                      (dl['downloadUrl'] as String?) ?? '',
+                                    );
                               } catch (err) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -276,7 +276,20 @@ class StudentAssignmentsScreen extends ConsumerWidget {
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ],
+                        if (sub?.feedback != null &&
+                            sub!.feedback!.isNotEmpty &&
+                            sub.marksAwarded == null) ...[
+                          const SizedBox(height: SaicSpacing.xs),
+                          Text(
+                            sub.feedback!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ],
                         if (sub == null ||
+                            sub.status == 'RETURNED_FOR_REVISION' ||
                             (item.allowResubmission &&
                                 sub.status != 'GRADED')) ...[
                           const SizedBox(height: SaicSpacing.sm),

@@ -18,6 +18,7 @@ import type {
   CreateAssignmentDto,
   GradeSubmissionDto,
   QueryAssignmentsDto,
+  ReviewSubmissionDto,
   SubmitAssignmentDto,
 } from './dto/assignments.dto.js';
 
@@ -296,6 +297,81 @@ export class AssignmentsService {
     return { assignment, submissions };
   }
 
+  async reviewSubmission(userId: string, submissionId: string, dto: ReviewSubmissionDto) {
+    const teacher = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+      select: { id: true, isActive: true },
+    });
+    if (!teacher || !teacher.isActive) {
+      throw new ForbiddenException('Active teacher profile is required');
+    }
+
+    const submission = await this.prisma.assignmentSubmission.findUnique({
+      where: { id: submissionId },
+      include: { assignment: true },
+    });
+    if (!submission) throw new NotFoundException('Submission not found');
+
+    const assigned = await this.prisma.teacherAssignment.findFirst({
+      where: {
+        teacherProfileId: teacher.id,
+        subjectOfferingId: submission.assignment.subjectOfferingId,
+        isActive: true,
+      },
+    });
+    if (!assigned) {
+      throw new ForbiddenException('You are not assigned to review this submission');
+    }
+
+    if (submission.status === SubmissionStatus.GRADED) {
+      throw new ConflictException({
+        code: 'ALREADY_GRADED',
+        message: 'Graded submissions cannot be moved back to review',
+      });
+    }
+
+    if (
+      dto.status === SubmissionStatus.RETURNED_FOR_REVISION &&
+      (!dto.feedback || dto.feedback.trim().length === 0)
+    ) {
+      throw new BadRequestException(
+        'Feedback is required when returning a submission for revision',
+      );
+    }
+
+    const nextStatus =
+      dto.status === SubmissionStatus.RETURNED_FOR_REVISION
+        ? SubmissionStatus.RETURNED_FOR_REVISION
+        : SubmissionStatus.UNDER_REVIEW;
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.assignmentSubmission.update({
+        where: { id: submissionId },
+        data: {
+          status: nextStatus,
+          feedback: dto.feedback?.trim() ?? submission.feedback,
+        },
+        select: SUBMISSION_PUBLIC_SELECT,
+      });
+
+      await this.auditService.record(
+        {
+          actorUserId: userId,
+          action:
+            nextStatus === SubmissionStatus.RETURNED_FOR_REVISION
+              ? 'ASSIGNMENT_SUBMISSION_RETURNED'
+              : 'ASSIGNMENT_SUBMISSION_UNDER_REVIEW',
+          entityType: 'assignment_submission',
+          entityId: submissionId,
+          metadata: { assignmentId: submission.assignmentId, status: nextStatus },
+        },
+        tx,
+      );
+
+      return updated;
+    });
+  }
+
   async gradeSubmission(userId: string, submissionId: string, dto: GradeSubmissionDto) {
     const teacher = await this.prisma.teacherProfile.findUnique({
       where: { userId },
@@ -320,6 +396,13 @@ export class AssignmentsService {
     });
     if (!assigned) {
       throw new ForbiddenException('You are not assigned to grade this submission');
+    }
+
+    if (submission.status === SubmissionStatus.RETURNED_FOR_REVISION) {
+      throw new ConflictException({
+        code: 'AWAITING_RESUBMISSION',
+        message: 'Submissions returned for revision must be resubmitted before grading',
+      });
     }
 
     const maxMarks = Number(submission.assignment.maxMarks);
@@ -422,12 +505,7 @@ export class AssignmentsService {
     }
 
     const now = new Date();
-    if (now > assignment.dueAtUtc) {
-      throw new BadRequestException({
-        code: 'DEADLINE_PASSED',
-        message: 'Assignment submission deadline has passed',
-      });
-    }
+    const isLate = now > assignment.dueAtUtc;
 
     const existing = await this.prisma.assignmentSubmission.findUnique({
       where: {
@@ -438,16 +516,24 @@ export class AssignmentsService {
       },
     });
     if (existing) {
-      if (!assignment.allowResubmission) {
+      if (existing.status === SubmissionStatus.GRADED) {
+        throw new ConflictException({
+          code: 'ALREADY_GRADED',
+          message: 'Graded submissions cannot be overwritten',
+        });
+      }
+      const canResubmit =
+        assignment.allowResubmission || existing.status === SubmissionStatus.RETURNED_FOR_REVISION;
+      if (!canResubmit) {
         throw new ConflictException({
           code: 'RESUBMISSION_NOT_ALLOWED',
           message: 'Resubmission is disabled for this assignment',
         });
       }
-      if (existing.status === SubmissionStatus.GRADED) {
-        throw new ConflictException({
-          code: 'ALREADY_GRADED',
-          message: 'Graded submissions cannot be overwritten',
+      if (isLate && existing.status !== SubmissionStatus.RETURNED_FOR_REVISION) {
+        throw new BadRequestException({
+          code: 'DEADLINE_PASSED',
+          message: 'Assignment resubmission deadline has passed',
         });
       }
     }
@@ -503,7 +589,7 @@ export class AssignmentsService {
                 attachmentFilename,
                 attachmentMimeType,
                 attachmentSizeBytes,
-                status: SubmissionStatus.SUBMITTED,
+                status: isLate ? SubmissionStatus.LATE_SUBMITTED : SubmissionStatus.SUBMITTED,
                 attemptCount: 1,
                 submittedAtUtc: now,
               },

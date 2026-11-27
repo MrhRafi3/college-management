@@ -41,6 +41,42 @@ class AppDatabase extends _$AppDatabase {
       cacheEntries,
     )..where((tbl) => tbl.cacheKey.equals(cacheKey))).getSingleOrNull();
   }
+
+  static String scopedKey(String userId, String resource) =>
+      'v1:$userId:$resource';
+
+  Future<CacheEntry?> readValidCacheEntry(
+    String cacheKey, {
+    required Duration ttl,
+    DateTime? nowUtc,
+  }) async {
+    final entry = await readCacheEntry(cacheKey);
+    if (entry == null) return null;
+    final now = (nowUtc ?? DateTime.now()).toUtc();
+    if (now.difference(entry.cachedAtUtc.toUtc()) > ttl) {
+      await (delete(
+        cacheEntries,
+      )..where((tbl) => tbl.cacheKey.equals(cacheKey))).go();
+      return null;
+    }
+    return entry;
+  }
+
+  Future<int> purgeExpiredEntries({
+    required Duration maxAge,
+    DateTime? nowUtc,
+  }) {
+    final cutoff = (nowUtc ?? DateTime.now()).toUtc().subtract(maxAge);
+    return (delete(
+      cacheEntries,
+    )..where((tbl) => tbl.cachedAtUtc.isSmallerThanValue(cutoff))).go();
+  }
+
+  Future<int> clearUserCache(String userId) {
+    return (delete(
+      cacheEntries,
+    )..where((tbl) => tbl.cacheKey.like('v1:$userId:%'))).go();
+  }
 }
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {

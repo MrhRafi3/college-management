@@ -451,4 +451,64 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get noSubmissionsBody => 'এখনো কোনো শিক্ষার্থী জমা দেয়নি।';
+
+  @override
+  String get examScheduleTitle => 'পরীক্ষার সময়সূচি';
+
+  @override
+  String get examScheduleEmptyBody =>
+      'এখনো কোনো প্রকাশিত পরীক্ষার সময়সূচি নেই।';
+
+  @override
+  String get venueLabel => 'কক্ষ / ভেন্যু';
+
+  @override
+  String get teacherDirectoryTitle => 'শিক্ষক ডিরেক্টরি';
+
+  @override
+  String get teacherDirectoryEmptyBody =>
+      'আপনার অনুসন্ধানের সাথে কোনো শিক্ষক পাওয়া যায়নি।';
+
+  @override
+  String get searchTeachersHint => 'নাম, পদবি বা বিভাগ দিয়ে খুঁজুন...';
+
+  @override
+  String get offlineCachedBanner =>
+      'অফলাইন সংরক্ষিত তথ্য দেখানো হচ্ছে। সংযুক্ত হলে রিফ্রেশ করুন।';
+
+  @override
+  String get editPhoneButton => 'ফোন নম্বর হালনাগাদ করুন';
+
+  @override
+  String get phoneUpdatedMessage => 'ফোন নম্বর সফলভাবে হালনাগাদ হয়েছে।';
+
+  @override
+  String get changePasswordButton => 'পাসওয়ার্ড পরিবর্তন করুন';
+
+  @override
+  String get currentPasswordLabel => 'বর্তমান পাসওয়ার্ড';
+
+  @override
+  String get newPasswordLabel => 'নতুন পাসওয়ার্ড';
+
+  @override
+  String get passwordChangedMessage => 'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে।';
+
+  @override
+  String get openAttachmentButton => 'সংযুক্তি খুলুন';
+
+  @override
+  String get returnForRevisionButton => 'সংশোধনের জন্য ফেরত দিন';
+
+  @override
+  String get markUnderReviewButton => 'পর্যালোচনাধীন';
+
+  @override
+  String get revisionFeedbackHint => 'শিক্ষার্থীর জন্য সংশোধন মন্তব্য লিখুন...';
+
+  @override
+  String get classCancelledLabel => 'বাতিল';
+
+  @override
+  String get classRescheduledLabel => 'পুনঃনির্ধারিত';
 }

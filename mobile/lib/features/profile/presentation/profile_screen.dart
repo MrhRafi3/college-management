@@ -10,6 +10,7 @@ import '../../../core/widgets/saic_cards.dart';
 import '../../../core/widgets/saic_dialogs.dart';
 import '../../../core/widgets/saic_states.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../academic_modules/data/academic_modules_repository.dart';
 import '../../authentication/application/auth_controller.dart';
 import '../../dashboard/presentation/student_home_screen.dart';
 import '../../teacher/presentation/teacher_home_screen.dart';
@@ -18,6 +19,168 @@ class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, required this.isTeacher});
 
   final bool isTeacher;
+
+  Future<void> _openEditPhoneDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) async {
+    final ctrl = TextEditingController();
+    String? errorText;
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(l10n.editPhoneButton),
+          content: TextField(
+            controller: ctrl,
+            enabled: !saving,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              hintText: '+88017XXXXXXXX',
+              errorText: errorText,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(dlgCtx).pop(),
+              child: Text(l10n.cancelButton),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final phone = ctrl.text.trim();
+                      if (!RegExp(r'^\+?[0-9]{8,15}$').hasMatch(phone)) {
+                        setDlgState(
+                          () => errorText =
+                              'Enter 8–15 digits with optional leading +',
+                        );
+                        return;
+                      }
+                      setDlgState(() {
+                        saving = true;
+                        errorText = null;
+                      });
+                      try {
+                        await ref
+                            .read(academicModulesRepositoryProvider)
+                            .updateMyPhone(phone);
+                        if (dlgCtx.mounted) Navigator.of(dlgCtx).pop();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.phoneUpdatedMessage)),
+                          );
+                        }
+                      } catch (err) {
+                        setDlgState(() {
+                          saving = false;
+                          errorText = err.toString();
+                        });
+                      }
+                    },
+              child: Text(l10n.editPhoneButton),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+  }
+
+  Future<void> _openChangePasswordDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) async {
+    final currentCtrl = TextEditingController();
+    final nextCtrl = TextEditingController();
+    String? errorText;
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(l10n.changePasswordButton),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentCtrl,
+                enabled: !saving,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.currentPasswordLabel,
+                ),
+              ),
+              const SizedBox(height: SaicSpacing.xs),
+              TextField(
+                controller: nextCtrl,
+                enabled: !saving,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.newPasswordLabel,
+                  errorText: errorText,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(dlgCtx).pop(),
+              child: Text(l10n.cancelButton),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final curr = currentCtrl.text;
+                      final next = nextCtrl.text;
+                      if (curr.isEmpty || next.length < 8) {
+                        setDlgState(
+                          () => errorText =
+                              'New password must be at least 8 characters.',
+                        );
+                        return;
+                      }
+                      setDlgState(() {
+                        saving = true;
+                        errorText = null;
+                      });
+                      try {
+                        await ref
+                            .read(academicModulesRepositoryProvider)
+                            .changeMyPassword(
+                              currentPassword: curr,
+                              newPassword: next,
+                            );
+                        if (dlgCtx.mounted) Navigator.of(dlgCtx).pop();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.passwordChangedMessage),
+                            ),
+                          );
+                        }
+                      } catch (err) {
+                        setDlgState(() {
+                          saving = false;
+                          errorText = err.toString();
+                        });
+                      }
+                    },
+              child: Text(l10n.changePasswordButton),
+            ),
+          ],
+        ),
+      ),
+    );
+    currentCtrl.dispose();
+    nextCtrl.dispose();
+  }
 
   Future<void> _confirmLogout(
     BuildContext context,
@@ -263,7 +426,26 @@ class ProfileScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: SaicSpacing.lg),
+            const SizedBox(height: SaicSpacing.md),
+
+            Wrap(
+              spacing: SaicSpacing.xs,
+              runSpacing: SaicSpacing.xs,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _openEditPhoneDialog(context, ref, l10n),
+                  icon: const Icon(Icons.phone_outlined, size: 18),
+                  label: Text(l10n.editPhoneButton),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      _openChangePasswordDialog(context, ref, l10n),
+                  icon: const Icon(Icons.lock_outline, size: 18),
+                  label: Text(l10n.changePasswordButton),
+                ),
+              ],
+            ),
+            const SizedBox(height: SaicSpacing.md),
 
             OutlinedButton.icon(
               onPressed: () => _confirmLogout(context, ref, l10n),

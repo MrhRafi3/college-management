@@ -8,19 +8,29 @@ class SaicSurfaceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(SaicSpacing.md),
     this.onTap,
+    this.semanticLabel,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final content = Padding(padding: padding, child: child);
-    return Card(
+    final card = Card(
       clipBehavior: Clip.antiAlias,
       child: onTap != null ? InkWell(onTap: onTap, child: content) : content,
     );
+    if (semanticLabel != null || onTap != null) {
+      return Semantics(
+        button: onTap != null,
+        label: semanticLabel,
+        child: card,
+      );
+    }
+    return card;
   }
 }
 
@@ -41,10 +51,13 @@ class SaicSectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         if (actionLabel != null && onAction != null)
@@ -121,6 +134,7 @@ class SaicMetricTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SaicSurfaceCard(
       onTap: onTap,
+      semanticLabel: '$label: $value${subtitle != null ? ', $subtitle' : ''}',
       padding: const EdgeInsets.all(SaicSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

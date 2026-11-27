@@ -491,4 +491,77 @@ export class TeachersService {
       })),
     };
   }
+
+  async getStudentTeacherDirectory(
+    userId: string,
+    query?: { departmentId?: string; search?: string },
+  ) {
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId },
+      select: { id: true, departmentId: true },
+    });
+    if (!profile) {
+      throw new NotFoundException('Student profile not found');
+    }
+
+    const search = query?.search?.trim();
+    const teachers = await this.prisma.teacherProfile.findMany({
+      where: {
+        isActive: true,
+        user: {
+          isActive: true,
+          accountStatus: AccountStatus.VERIFIED,
+        },
+        ...(query?.departmentId ? { departmentId: query.departmentId } : {}),
+        ...(search && search.length > 0
+          ? {
+              OR: [
+                { user: { fullName: { contains: search, mode: 'insensitive' } } },
+                { designation: { contains: search, mode: 'insensitive' } },
+                { department: { code: { contains: search, mode: 'insensitive' } } },
+                { department: { name: { contains: search, mode: 'insensitive' } } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        designation: true,
+        qualification: true,
+        department: {
+          select: { id: true, code: true, name: true },
+        },
+        user: {
+          select: { fullName: true },
+        },
+        assignments: {
+          where: { isActive: true },
+          select: {
+            section: { select: { id: true, code: true, name: true } },
+            subjectOffering: {
+              select: {
+                subject: { select: { id: true, code: true, name: true } },
+                term: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { user: { fullName: 'asc' } },
+      take: 200,
+    });
+
+    return teachers.map((t) => ({
+      id: t.id,
+      fullName: t.user.fullName,
+      designation: t.designation,
+      qualification: t.qualification,
+      department: t.department,
+      assignedSubjects: t.assignments.map((a) => ({
+        subject: a.subjectOffering.subject,
+        section: a.section,
+        term: a.subjectOffering.term,
+      })),
+    }));
+  }
 }

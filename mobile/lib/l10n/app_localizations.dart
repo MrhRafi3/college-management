@@ -937,6 +937,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No student submissions yet.'**
   String get noSubmissionsBody;
+
+  /// No description provided for @examScheduleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam Schedule'**
+  String get examScheduleTitle;
+
+  /// No description provided for @examScheduleEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No published exam schedule is available yet.'**
+  String get examScheduleEmptyBody;
+
+  /// No description provided for @venueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Venue'**
+  String get venueLabel;
+
+  /// No description provided for @teacherDirectoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher Directory'**
+  String get teacherDirectoryTitle;
+
+  /// No description provided for @teacherDirectoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No faculty profiles match your search.'**
+  String get teacherDirectoryEmptyBody;
+
+  /// No description provided for @searchTeachersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, designation, or department...'**
+  String get searchTeachersHint;
+
+  /// No description provided for @offlineCachedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing offline cached data. Pull to refresh when connected.'**
+  String get offlineCachedBanner;
+
+  /// No description provided for @editPhoneButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Phone'**
+  String get editPhoneButton;
+
+  /// No description provided for @phoneUpdatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number updated successfully.'**
+  String get phoneUpdatedMessage;
+
+  /// No description provided for @changePasswordButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePasswordButton;
+
+  /// No description provided for @currentPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get currentPasswordLabel;
+
+  /// No description provided for @newPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get newPasswordLabel;
+
+  /// No description provided for @passwordChangedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed successfully.'**
+  String get passwordChangedMessage;
+
+  /// No description provided for @openAttachmentButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Attachment'**
+  String get openAttachmentButton;
+
+  /// No description provided for @returnForRevisionButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Return for Revision'**
+  String get returnForRevisionButton;
+
+  /// No description provided for @markUnderReviewButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Under Review'**
+  String get markUnderReviewButton;
+
+  /// No description provided for @revisionFeedbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter revision feedback for student...'**
+  String get revisionFeedbackHint;
+
+  /// No description provided for @classCancelledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get classCancelledLabel;
+
+  /// No description provided for @classRescheduledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescheduled'**
+  String get classRescheduledLabel;
 }
 
 class _AppLocalizationsDelegate

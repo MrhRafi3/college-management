@@ -146,6 +146,7 @@ export class ResultsService {
           subjectId: offering.subjectId,
           gradingScaleId: dto.gradingScaleId ?? null,
           examDateUtc: dto.examDateUtc ? new Date(dto.examDateUtc) : null,
+          venue: dto.venue?.trim() || null,
           status: ExamStatus.DRAFT,
           createdById: actorUserId,
           components: {
@@ -493,5 +494,42 @@ export class ResultsService {
         gradePoint,
       };
     });
+  }
+
+  async getStudentExamSchedule(userId: string) {
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId },
+      select: { id: true, sectionId: true, termId: true },
+    });
+    if (!profile) throw new NotFoundException('Student profile not found');
+
+    const exams = await this.prisma.exam.findMany({
+      where: {
+        sectionId: profile.sectionId,
+        termId: profile.termId,
+        status: ExamStatus.PUBLISHED,
+      },
+      include: EXAM_INCLUDE,
+      orderBy: [{ examDateUtc: 'asc' }, { createdAt: 'desc' }],
+    });
+
+    return exams.map((exam) => ({
+      id: exam.id,
+      title: exam.title,
+      examDateUtc: exam.examDateUtc,
+      venue: exam.venue,
+      publishedAtUtc: exam.publishedAtUtc,
+      program: exam.program,
+      department: exam.department,
+      term: exam.term,
+      section: exam.section,
+      subject: exam.subject,
+      components: exam.components.map((c) => ({
+        id: c.id,
+        name: c.name,
+        maxMarks: Number(c.maxMarks),
+        sequenceOrder: c.sequenceOrder,
+      })),
+    }));
   }
 }

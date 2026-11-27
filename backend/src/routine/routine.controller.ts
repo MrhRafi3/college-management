@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -21,6 +22,7 @@ import { RoutineStatus } from '../generated/prisma/client.js';
 import { PERMISSIONS } from '../prisma/baseline-seed.js';
 import {
   CreateRoutineEntryDto,
+  CreateRoutineExceptionDto,
   QueryRoutineDto,
   UpdateRoutineEntryDto,
 } from './dto/routine.dto.js';
@@ -71,6 +73,34 @@ export class RoutineController {
   @RequirePermissions(PERMISSIONS.ROUTINE_MANAGE)
   archive(@CurrentUser() actor: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.routineService.setStatus(actor.id, id, RoutineStatus.ARCHIVED);
+  }
+
+  @Get('admin/routine/exceptions')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ROUTINE_MANAGE)
+  listExceptions(@Query('routineEntryId') routineEntryId?: string) {
+    return this.routineService.listExceptions(routineEntryId);
+  }
+
+  @Post('admin/routine/:id/exceptions')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ROUTINE_MANAGE)
+  createException(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateRoutineExceptionDto,
+  ) {
+    return this.routineService.createException(actor.id, id, dto);
+  }
+
+  @Delete('admin/routine/exceptions/:exceptionId')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ROUTINE_MANAGE)
+  deleteException(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('exceptionId', ParseUUIDPipe) exceptionId: string,
+  ) {
+    return this.routineService.deleteException(actor.id, exceptionId);
   }
 
   @Get('students/me/routine')

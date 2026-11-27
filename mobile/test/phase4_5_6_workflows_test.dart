@@ -232,6 +232,79 @@ class _Phase456ModulesRepository implements AcademicModulesRepository {
   Future<List<NoticeDto>> fetchTeacherNotices() async => fetchStudentNotices();
 
   @override
+  Future<CachedResourceResult<List<RoutineEntryDto>>> fetchStudentRoutineCached(
+    String userId,
+  ) async => CachedResourceResult<List<RoutineEntryDto>>(
+    data: await fetchStudentRoutine(),
+  );
+
+  @override
+  Future<CachedResourceResult<StudentAttendanceSummaryDto>>
+  fetchStudentAttendanceCached(String userId) async => CachedResourceResult(
+    data: await fetchStudentAttendance(),
+  );
+
+  @override
+  Future<CachedResourceResult<List<NoticeDto>>> fetchStudentNoticesCached(
+    String userId,
+  ) async => CachedResourceResult<List<NoticeDto>>(
+    data: await fetchStudentNotices(),
+  );
+
+  @override
+  Future<Map<String, dynamic>> fetchNoticeDownload(String noticeId) async =>
+      const <String, dynamic>{
+        'downloadUrl': '/api/v1/storage/download?token=signed',
+        'filename': 'notice.pdf',
+      };
+
+  @override
+  Future<void> reviewTeacherSubmission({
+    required String submissionId,
+    required String status,
+    String? feedback,
+  }) async {}
+
+  @override
+  Future<List<StudentExamScheduleDto>> fetchStudentExams() async =>
+      const <StudentExamScheduleDto>[
+        StudentExamScheduleDto(
+          id: 'ex-1',
+          title: 'Final Exam',
+          subjectCode: 'CST-101',
+          subjectName: 'Computer Fundamentals',
+          termName: '1st Semester',
+          sectionName: 'Section A',
+          examDateUtc: '2026-12-20T04:00:00.000Z',
+          venue: 'Main Auditorium',
+        ),
+      ];
+
+  @override
+  Future<List<TeacherDirectoryItemDto>> fetchStudentTeachers({
+    String? departmentId,
+    String? search,
+  }) async => const <TeacherDirectoryItemDto>[
+    TeacherDirectoryItemDto(
+      id: 't-1',
+      fullName: 'Farhana Karim',
+      designation: 'Lecturer',
+      departmentCode: 'CST',
+      departmentName: 'Computer Science & Technology',
+      qualification: 'MSc in CSE',
+    ),
+  ];
+
+  @override
+  Future<void> updateMyPhone(String phone) async {}
+
+  @override
+  Future<void> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+  @override
   Future<List<StudyMaterialDto>> fetchStudentMaterials({
     String? subjectOfferingId,
   }) async => const <StudyMaterialDto>[

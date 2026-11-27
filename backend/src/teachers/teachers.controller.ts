@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -15,6 +16,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser, RequirePermissions } from '../auth/decorators/auth.decorators.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { VerifiedStudentGuard } from '../auth/guards/verified-student.guard.js';
 import { PERMISSIONS } from '../prisma/baseline-seed.js';
 import {
   ProvisionTeacherDto,
@@ -77,5 +79,15 @@ export class TeachersController {
     @Param('sectionId', ParseUUIDPipe) sectionId: string,
   ) {
     return this.teachersService.getAssignedSectionStudents(user.id, sectionId);
+  }
+
+  @Get('students/me/teachers')
+  @UseGuards(VerifiedStudentGuard)
+  getStudentTeacherDirectory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('departmentId') departmentId?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.teachersService.getStudentTeacherDirectory(user.id, { departmentId, search });
   }
 }

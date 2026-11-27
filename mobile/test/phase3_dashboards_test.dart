@@ -207,6 +207,55 @@ class _EmptyAcademicModulesRepository implements AcademicModulesRepository {
       const <RoutineEntryDto>[];
 
   @override
+  Future<CachedResourceResult<List<RoutineEntryDto>>> fetchStudentRoutineCached(
+    String userId,
+  ) async => const CachedResourceResult<List<RoutineEntryDto>>(
+    data: <RoutineEntryDto>[],
+  );
+
+  @override
+  Future<CachedResourceResult<StudentAttendanceSummaryDto>>
+  fetchStudentAttendanceCached(String userId) async => CachedResourceResult(
+    data: await fetchStudentAttendance(),
+  );
+
+  @override
+  Future<CachedResourceResult<List<NoticeDto>>> fetchStudentNoticesCached(
+    String userId,
+  ) async =>
+      const CachedResourceResult<List<NoticeDto>>(data: <NoticeDto>[]);
+
+  @override
+  Future<Map<String, dynamic>> fetchNoticeDownload(String noticeId) async =>
+      const <String, dynamic>{};
+
+  @override
+  Future<void> reviewTeacherSubmission({
+    required String submissionId,
+    required String status,
+    String? feedback,
+  }) async {}
+
+  @override
+  Future<List<StudentExamScheduleDto>> fetchStudentExams() async =>
+      const <StudentExamScheduleDto>[];
+
+  @override
+  Future<List<TeacherDirectoryItemDto>> fetchStudentTeachers({
+    String? departmentId,
+    String? search,
+  }) async => const <TeacherDirectoryItemDto>[];
+
+  @override
+  Future<void> updateMyPhone(String phone) async {}
+
+  @override
+  Future<void> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+  @override
   Future<List<Map<String, dynamic>>> fetchTeacherAssignments() async =>
       const <Map<String, dynamic>>[];
 

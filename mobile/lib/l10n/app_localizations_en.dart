@@ -452,4 +452,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSubmissionsBody => 'No student submissions yet.';
+
+  @override
+  String get examScheduleTitle => 'Exam Schedule';
+
+  @override
+  String get examScheduleEmptyBody =>
+      'No published exam schedule is available yet.';
+
+  @override
+  String get venueLabel => 'Venue';
+
+  @override
+  String get teacherDirectoryTitle => 'Teacher Directory';
+
+  @override
+  String get teacherDirectoryEmptyBody =>
+      'No faculty profiles match your search.';
+
+  @override
+  String get searchTeachersHint =>
+      'Search by name, designation, or department...';
+
+  @override
+  String get offlineCachedBanner =>
+      'Showing offline cached data. Pull to refresh when connected.';
+
+  @override
+  String get editPhoneButton => 'Update Phone';
+
+  @override
+  String get phoneUpdatedMessage => 'Phone number updated successfully.';
+
+  @override
+  String get changePasswordButton => 'Change Password';
+
+  @override
+  String get currentPasswordLabel => 'Current Password';
+
+  @override
+  String get newPasswordLabel => 'New Password';
+
+  @override
+  String get passwordChangedMessage => 'Password changed successfully.';
+
+  @override
+  String get openAttachmentButton => 'Open Attachment';
+
+  @override
+  String get returnForRevisionButton => 'Return for Revision';
+
+  @override
+  String get markUnderReviewButton => 'Under Review';
+
+  @override
+  String get revisionFeedbackHint => 'Enter revision feedback for student...';
+
+  @override
+  String get classCancelledLabel => 'Cancelled';
+
+  @override
+  String get classRescheduledLabel => 'Rescheduled';
 }

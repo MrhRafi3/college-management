@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -9,11 +19,14 @@ import { CurrentUser, Public } from './decorators/auth.decorators.js';
 import {
   AcceptTeacherInviteDto,
   AuthTokensDto,
+  ChangePasswordDto,
+  ChangePasswordResponseDto,
   LoginDto,
   LogoutDto,
   LogoutResponseDto,
   RefreshResponseDto,
   RefreshTokenDto,
+  UpdateProfileDto,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 
@@ -64,6 +77,27 @@ export class AuthController {
   @ApiBearerAuth()
   getMe(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getMe(user);
+  }
+
+  @Patch('me/profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  updateMyProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateMyProfile(user, dto);
+  }
+
+  @Post('me/change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiEnvelopeOkResponse(ChangePasswordResponseDto)
+  changeMyPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<ChangePasswordResponseDto> {
+    return this.authService.changeMyPassword(user, dto);
   }
 
   @Public()

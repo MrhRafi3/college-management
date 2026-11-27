@@ -9,12 +9,15 @@ import '../../../l10n/app_localizations.dart';
 import '../../academic_modules/data/academic_modules_repository.dart';
 import '../../authentication/application/auth_controller.dart';
 
-final studentAttendanceProvider = FutureProvider<StudentAttendanceSummaryDto>((
-  ref,
-) async {
-  ref.watch(authControllerProvider.select((s) => s.user?.id));
-  return ref.read(academicModulesRepositoryProvider).fetchStudentAttendance();
-}, retry: (retryCount, error) => null);
+final studentAttendanceProvider =
+    FutureProvider<CachedResourceResult<StudentAttendanceSummaryDto>>((
+      ref,
+    ) async {
+      final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+      return ref
+          .read(academicModulesRepositoryProvider)
+          .fetchStudentAttendanceCached(userId ?? '');
+    }, retry: (retryCount, error) => null);
 
 class StudentAttendanceScreen extends ConsumerWidget {
   const StudentAttendanceScreen({super.key});
@@ -30,11 +33,21 @@ class StudentAttendanceScreen extends ConsumerWidget {
         child: RefreshIndicator(
           onRefresh: () => ref.refresh(studentAttendanceProvider.future),
           child: attendanceAsync.when(
-            data: (summary) {
+            data: (result) {
+              final summary = result.data;
               if (summary.totalSessions == 0) {
                 return ListView(
                   padding: const EdgeInsets.all(SaicSpacing.md),
                   children: [
+                    if (result.isFromCache) ...[
+                      SaicSurfaceCard(
+                        child: Text(
+                          l10n.offlineCachedBanner,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(height: SaicSpacing.sm),
+                    ],
                     SaicEmptyState(
                       icon: Icons.fact_check_outlined,
                       title: l10n.attendanceOverviewTitle,
@@ -46,6 +59,23 @@ class StudentAttendanceScreen extends ConsumerWidget {
               return ListView(
                 padding: const EdgeInsets.all(SaicSpacing.md),
                 children: [
+                  if (result.isFromCache) ...[
+                    SaicSurfaceCard(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 16),
+                          const SizedBox(width: SaicSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              l10n.offlineCachedBanner,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: SaicSpacing.sm),
+                  ],
                   SaicMetricTile(
                     icon: Icons.fact_check_outlined,
                     label: l10n.overallAttendanceLabel,

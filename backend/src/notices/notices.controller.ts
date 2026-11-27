@@ -9,9 +9,13 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser, RequirePermissions } from '../auth/decorators/auth.decorators.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -38,19 +42,38 @@ export class NoticesController {
   @Post('admin/notices')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.NOTICE_PUBLISH)
-  create(@CurrentUser() actor: AuthenticatedUser, @Body() dto: CreateNoticeDto) {
-    return this.noticesService.createNotice(actor.id, dto);
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024 },
+    }),
+  )
+  create(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() dto: CreateNoticeDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.noticesService.createNotice(actor.id, dto, file);
   }
 
   @Patch('admin/notices/:id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.NOTICE_PUBLISH)
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024 },
+    }),
+  )
   update(
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateNoticeDto,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
-    return this.noticesService.updateNotice(actor.id, id, dto);
+    return this.noticesService.updateNotice(actor.id, id, dto, file);
   }
 
   @Post('admin/notices/:id/publish')
@@ -87,5 +110,14 @@ export class NoticesController {
   @UseGuards(JwtAuthGuard)
   getTeacherFeed(@CurrentUser() user: AuthenticatedUser) {
     return this.noticesService.getTeacherFeed(user.id);
+  }
+
+  @Get('notices/:id/download')
+  @UseGuards(JwtAuthGuard)
+  downloadAttachment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.noticesService.getAuthorizedAttachmentDownload(user, id);
   }
 }

@@ -608,4 +608,245 @@ describe('Phase 4–6 Core Academic Modules E2E', () => {
     expect(ex2Result.letterGrade).toBe('A+');
     expect(Number(ex2Result.gradePoint)).toBe(4);
   });
+
+  it('A1: derives LATE_SUBMITTED server-side and enforces UNDER_REVIEW / RETURNED_FOR_REVISION / RESUBMITTED', async () => {
+    const pastDue = new Date(Date.now() - 3600 * 1000).toISOString();
+    const createRes = await request(app.getHttpServer())
+      .post('/api/v1/teachers/me/assignments')
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({
+        subjectOfferingId: offering1Id,
+        title: 'Late & Revision Assignment',
+        instructions: 'Submit PDF or text',
+        dueAtUtc: pastDue,
+        maxMarks: 50,
+        allowResubmission: false,
+        status: 'PUBLISHED',
+      })
+      .expect(201);
+
+    const assignmentId = createRes.body.data.id as string;
+
+    // Server derives LATE_SUBMITTED because dueAtUtc is in the past
+    const subRes = await request(app.getHttpServer())
+      .post(`/api/v1/students/me/assignments/${assignmentId}/submit`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ textContent: 'Late initial attempt' })
+      .expect(200);
+    expect(subRes.body.data.status).toBe('LATE_SUBMITTED');
+    const submissionId = subRes.body.data.id as string;
+
+    // Teacher moves to UNDER_REVIEW
+    const reviewRes = await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/review`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ status: 'UNDER_REVIEW' })
+      .expect(200);
+    expect(reviewRes.body.data.status).toBe('UNDER_REVIEW');
+
+    // RETURNED_FOR_REVISION requires feedback
+    await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/review`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ status: 'RETURNED_FOR_REVISION' })
+      .expect(400);
+
+    const returnRes = await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/review`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ status: 'RETURNED_FOR_REVISION', feedback: 'Please attach diagram' })
+      .expect(200);
+    expect(returnRes.body.data.status).toBe('RETURNED_FOR_REVISION');
+
+    // Grading while RETURNED_FOR_REVISION is blocked until student resubmits
+    await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/grade`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ marksAwarded: 40 })
+      .expect(409);
+
+    // Student resubmits even though allowResubmission=false because status is RETURNED_FOR_REVISION
+    const resubRes = await request(app.getHttpServer())
+      .post(`/api/v1/students/me/assignments/${assignmentId}/submit`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ textContent: 'Revised attempt with diagram' })
+      .expect(200);
+    expect(resubRes.body.data.status).toBe('RESUBMITTED');
+    expect(resubRes.body.data.attemptCount).toBe(2);
+
+    // Teacher grades resubmission
+    const gradeRes = await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/grade`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ marksAwarded: 45, feedback: 'Well revised' })
+      .expect(200);
+    expect(gradeRes.body.data.status).toBe('GRADED');
+
+    // Graded submission cannot be moved back to review
+    await request(app.getHttpServer())
+      .post(`/api/v1/teachers/me/submissions/${submissionId}/review`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .send({ status: 'UNDER_REVIEW' })
+      .expect(409);
+  });
+
+  it('A2: uploads notice attachment, enforces audience isolation, and rejects invalid magic bytes', async () => {
+    const validPdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+
+    // Reject invalid magic bytes
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/notices')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .field('title', 'Invalid File Notice')
+      .field('body', 'Should fail')
+      .field('audienceType', 'INSTITUTION')
+      .attach('file', Buffer.from('NOT A PDF'), {
+        filename: 'fake.pdf',
+        contentType: 'application/pdf',
+      })
+      .expect(415);
+
+    // Create TEACHER-only notice with valid PDF attachment
+    const createRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/notices')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .field('title', 'Faculty Circular')
+      .field('body', 'Teachers only circular')
+      .field('audienceType', 'ROLE')
+      .field('targetRole', 'TEACHER')
+      .attach('file', validPdf, {
+        filename: 'circular.pdf',
+        contentType: 'application/pdf',
+      })
+      .expect(201);
+
+    const noticeId = createRes.body.data.id as string;
+    expect(createRes.body.data.attachmentFilename).toBe('circular.pdf');
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/notices/${noticeId}/publish`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .expect(200);
+
+    // Teacher can obtain signed download URL
+    const teacherDl = await request(app.getHttpServer())
+      .get(`/api/v1/notices/${noticeId}/download`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
+      .expect(200);
+    expect(teacherDl.body.data.downloadUrl).toContain('/api/v1/storage/download');
+
+    // Student is NOT in TEACHER audience -> 403
+    await request(app.getHttpServer())
+      .get(`/api/v1/notices/${noticeId}/download`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(403);
+  });
+
+  it('A5 & A8: supports exam venue + student exam schedule, routine exceptions, and privacy-safe teacher directory', async () => {
+    // A5: Exam with venue (published vs draft)
+    const futureDate = new Date(Date.now() + 7 * 86400 * 1000).toISOString();
+    const pubExamRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/exams')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({
+        subjectOfferingId: offering1Id,
+        title: 'Final Exam',
+        examDateUtc: futureDate,
+        venue: 'Main Auditorium',
+        components: [{ name: 'Written', maxMarks: 100 }],
+      })
+      .expect(201);
+    const pubExamId = pubExamRes.body.data.id as string;
+
+    const draftExamRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/exams')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({
+        subjectOfferingId: offering1Id,
+        title: 'Secret Draft Exam',
+        examDateUtc: futureDate,
+        venue: 'Room 999',
+        components: [{ name: 'Written', maxMarks: 100 }],
+      })
+      .expect(201);
+    const draftExamId = draftExamRes.body.data.id as string;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/exams/${pubExamId}/publish`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .expect(200);
+
+    const studentExamsRes = await request(app.getHttpServer())
+      .get('/api/v1/students/me/exams')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(200);
+    const examIds = (studentExamsRes.body.data as Array<{ id: string }>).map((e) => e.id);
+    expect(examIds).toContain(pubExamId);
+    expect(examIds).not.toContain(draftExamId);
+    const foundExam = studentExamsRes.body.data.find((e: { id: string }) => e.id === pubExamId);
+    expect(foundExam.venue).toBe('Main Auditorium');
+
+    // A8.1: Routine exceptions (CANCELLED & RESCHEDULED)
+    const routineList = await request(app.getHttpServer())
+      .get('/api/v1/admin/routine')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .expect(200);
+    const routineEntryId = routineList.body.data[0].id as string;
+
+    const cancelRes = await request(app.getHttpServer())
+      .post(`/api/v1/admin/routine/${routineEntryId}/exceptions`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({
+        exceptionDate: '2026-12-10',
+        type: 'CANCELLED',
+        reason: 'Public Holiday',
+      })
+      .expect(201);
+    expect(cancelRes.body.data.type).toBe('CANCELLED');
+
+    const studentRoutineRes = await request(app.getHttpServer())
+      .get('/api/v1/students/me/routine')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(200);
+    const entry = studentRoutineRes.body.data.find((r: { id: string }) => r.id === routineEntryId);
+    expect(entry.exceptions.length).toBeGreaterThanOrEqual(1);
+
+    // A8.2: Student Teacher Directory omits private contact details
+    const dirRes = await request(app.getHttpServer())
+      .get('/api/v1/students/me/teachers')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(200);
+    expect(dirRes.body.data.length).toBeGreaterThanOrEqual(1);
+    const firstTeacher = dirRes.body.data[0];
+    expect(firstTeacher.fullName).toBeDefined();
+    expect(firstTeacher.email).toBeUndefined();
+    expect(firstTeacher.phone).toBeUndefined();
+    expect(firstTeacher.permissions).toBeUndefined();
+  });
+
+  it('A6: allows authenticated phone update and password change with current-password verification', async () => {
+    // Reject wrong current password
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/me/change-password')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ currentPassword: 'WrongPassword123', newPassword: 'NewPassword123!' })
+      .expect(401);
+
+    // Update phone
+    const phoneRes = await request(app.getHttpServer())
+      .patch('/api/v1/auth/me/profile')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ phone: '+8801711223344' })
+      .expect(200);
+    expect(phoneRes.body.data.user.phone).toBe('+8801711223344');
+    expect(phoneRes.body.data.user.passwordHash).toBeUndefined();
+
+    // Change password
+    const passRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/me/change-password')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ currentPassword: 'Pass1234!Test', newPassword: 'StudentPass456!' })
+      .expect(200);
+    expect(passRes.body.data.passwordChanged).toBe(true);
+  });
 });

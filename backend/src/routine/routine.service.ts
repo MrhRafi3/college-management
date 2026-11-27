@@ -6,10 +6,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
-import { Prisma, RoutineStatus, Weekday } from '../generated/prisma/client.js';
+import {
+  Prisma,
+  RoutineExceptionType,
+  RoutineStatus,
+  Weekday,
+} from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateRoutineEntryDto,
+  CreateRoutineExceptionDto,
   QueryRoutineDto,
   UpdateRoutineEntryDto,
 } from './dto/routine.dto.js';
@@ -18,6 +24,16 @@ function parseMinutes(hhmm: string): number {
   const [hStr, mStr] = hhmm.split(':');
   return Number(hStr) * 60 + Number(mStr);
 }
+
+const JS_DAY_TO_WEEKDAY: Weekday[] = [
+  Weekday.SUNDAY,
+  Weekday.MONDAY,
+  Weekday.TUESDAY,
+  Weekday.WEDNESDAY,
+  Weekday.THURSDAY,
+  Weekday.FRIDAY,
+  Weekday.SATURDAY,
+];
 
 const WEEKDAY_ORDER: Record<Weekday, number> = {
   SATURDAY: 0,
@@ -42,6 +58,9 @@ const ROUTINE_INCLUDE = {
       designation: true,
       user: { select: { id: true, fullName: true } },
     },
+  },
+  exceptions: {
+    orderBy: { exceptionDate: 'asc' },
   },
 } satisfies Prisma.RoutineEntryInclude;
 
@@ -371,5 +390,222 @@ export class RoutineService {
       (a, b) =>
         WEEKDAY_ORDER[a.weekday] - WEEKDAY_ORDER[b.weekday] || a.startMinute - b.startMinute,
     );
+  }
+
+  async listExceptions(routineEntryId?: string) {
+    return this.prisma.routineException.findMany({
+      where: routineEntryId ? { routineEntryId } : undefined,
+      include: {
+        routineEntry: {
+          include: {
+            subject: { select: { id: true, code: true, name: true } },
+            section: { select: { id: true, code: true, name: true } },
+            teacherProfile: {
+              select: { id: true, user: { select: { fullName: true } } },
+            },
+          },
+        },
+      },
+      orderBy: [{ exceptionDate: 'asc' }, { createdAt: 'desc' }],
+      take: 200,
+    });
+  }
+
+  async createException(
+    actorUserId: string,
+    routineEntryId: string,
+    dto: CreateRoutineExceptionDto,
+  ) {
+    const exceptionDate = new Date(`${dto.exceptionDate}T00:00:00.000Z`);
+    if (Number.isNaN(exceptionDate.getTime())) {
+      throw new BadRequestException('Invalid exceptionDate');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const entry = await tx.routineEntry.findUnique({
+        where: { id: routineEntryId },
+        include: {
+          section: { select: { name: true } },
+          subject: { select: { code: true } },
+        },
+      });
+      if (!entry) {
+        throw new NotFoundException('Routine entry not found');
+      }
+      if (entry.status === RoutineStatus.ARCHIVED) {
+        throw new BadRequestException('Cannot add exception to an archived routine entry');
+      }
+
+      const duplicate = await tx.routineException.findUnique({
+        where: { routineEntryId_exceptionDate: { routineEntryId, exceptionDate } },
+      });
+      if (duplicate) {
+        throw new ConflictException({
+          code: 'ROUTINE_EXCEPTION_EXISTS',
+          message: `An exception already exists for this routine entry on ${dto.exceptionDate}`,
+        });
+      }
+
+      let overrideStartTime: string | null = null;
+      let overrideEndTime: string | null = null;
+      let overrideStartMinute: number | null = null;
+      let overrideEndMinute: number | null = null;
+      let overrideRoom: string | null = null;
+
+      if (dto.type === RoutineExceptionType.RESCHEDULED) {
+        if (!dto.overrideStartTime || !dto.overrideEndTime) {
+          throw new BadRequestException(
+            'overrideStartTime and overrideEndTime are required for RESCHEDULED exceptions',
+          );
+        }
+        overrideStartTime = dto.overrideStartTime;
+        overrideEndTime = dto.overrideEndTime;
+        overrideStartMinute = parseMinutes(overrideStartTime);
+        overrideEndMinute = parseMinutes(overrideEndTime);
+        if (overrideStartMinute >= overrideEndMinute) {
+          throw new BadRequestException('overrideEndTime must be strictly after overrideStartTime');
+        }
+        overrideRoom = (dto.overrideRoom ?? entry.room).trim();
+        const normalizedRoom = overrideRoom.toLowerCase();
+
+        // Check other rescheduled exceptions on the same date
+        const sameDateExceptions = await tx.routineException.findMany({
+          where: {
+            exceptionDate,
+            type: RoutineExceptionType.RESCHEDULED,
+            routineEntryId: { not: entry.id },
+            overrideStartMinute: { lt: overrideEndMinute },
+            overrideEndMinute: { gt: overrideStartMinute },
+          },
+          include: {
+            routineEntry: {
+              select: { sectionId: true, teacherProfileId: true },
+            },
+          },
+        });
+        for (const other of sameDateExceptions) {
+          if (other.routineEntry.sectionId === entry.sectionId) {
+            throw new ConflictException({
+              code: 'ROUTINE_EXCEPTION_CONFLICT_SECTION',
+              message: `Section already has a rescheduled class from ${other.overrideStartTime} to ${other.overrideEndTime} on ${dto.exceptionDate}`,
+            });
+          }
+          if (other.routineEntry.teacherProfileId === entry.teacherProfileId) {
+            throw new ConflictException({
+              code: 'ROUTINE_EXCEPTION_CONFLICT_TEACHER',
+              message: `Teacher already has a rescheduled class from ${other.overrideStartTime} to ${other.overrideEndTime} on ${dto.exceptionDate}`,
+            });
+          }
+          if (other.overrideRoom?.trim().toLowerCase() === normalizedRoom) {
+            throw new ConflictException({
+              code: 'ROUTINE_EXCEPTION_CONFLICT_ROOM',
+              message: `Room ${other.overrideRoom} is already reserved by a rescheduled class on ${dto.exceptionDate}`,
+            });
+          }
+        }
+
+        // Check recurring routine entries on that weekday (excluding entries cancelled on that date)
+        const targetWeekday = JS_DAY_TO_WEEKDAY[exceptionDate.getUTCDay()];
+        const recurring = await tx.routineEntry.findMany({
+          where: {
+            id: { not: entry.id },
+            termId: entry.termId,
+            weekday: targetWeekday,
+            status: { in: [RoutineStatus.DRAFT, RoutineStatus.PUBLISHED] },
+            startMinute: { lt: overrideEndMinute },
+            endMinute: { gt: overrideStartMinute },
+          },
+          include: {
+            exceptions: {
+              where: { exceptionDate },
+              select: { type: true },
+            },
+            subject: { select: { code: true } },
+          },
+        });
+
+        for (const rec of recurring) {
+          if (rec.exceptions.some((e) => e.type === RoutineExceptionType.CANCELLED)) {
+            continue;
+          }
+          if (rec.sectionId === entry.sectionId) {
+            throw new ConflictException({
+              code: 'ROUTINE_CONFLICT_SECTION',
+              message: `Section already has ${rec.subject.code} scheduled from ${rec.startTime} to ${rec.endTime}`,
+            });
+          }
+          if (rec.teacherProfileId === entry.teacherProfileId) {
+            throw new ConflictException({
+              code: 'ROUTINE_CONFLICT_TEACHER',
+              message: `Teacher is already scheduled (${rec.subject.code}) from ${rec.startTime} to ${rec.endTime}`,
+            });
+          }
+          if (rec.room.trim().toLowerCase() === normalizedRoom) {
+            throw new ConflictException({
+              code: 'ROUTINE_CONFLICT_ROOM',
+              message: `Room ${rec.room} is already occupied (${rec.subject.code}) from ${rec.startTime} to ${rec.endTime}`,
+            });
+          }
+        }
+      }
+
+      const created = await tx.routineException.create({
+        data: {
+          routineEntryId,
+          exceptionDate,
+          type: dto.type,
+          reason: dto.reason?.trim() || null,
+          overrideStartTime,
+          overrideEndTime,
+          overrideStartMinute,
+          overrideEndMinute,
+          overrideRoom,
+          createdById: actorUserId,
+        },
+      });
+
+      await this.auditService.record(
+        {
+          actorUserId,
+          action: 'ROUTINE_EXCEPTION_CREATED',
+          entityType: 'routine_exception',
+          entityId: created.id,
+          metadata: {
+            routineEntryId,
+            exceptionDate: dto.exceptionDate,
+            type: dto.type,
+          },
+        },
+        tx,
+      );
+
+      return created;
+    });
+  }
+
+  async deleteException(actorUserId: string, exceptionId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.routineException.findUnique({
+        where: { id: exceptionId },
+      });
+      if (!existing) {
+        throw new NotFoundException('Routine exception not found');
+      }
+
+      await tx.routineException.delete({ where: { id: exceptionId } });
+
+      await this.auditService.record(
+        {
+          actorUserId,
+          action: 'ROUTINE_EXCEPTION_DELETED',
+          entityType: 'routine_exception',
+          entityId: exceptionId,
+          metadata: { routineEntryId: existing.routineEntryId },
+        },
+        tx,
+      );
+
+      return { deleted: true, id: exceptionId };
+    });
   }
 }

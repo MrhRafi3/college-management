@@ -196,6 +196,85 @@
         ]
       }
     },
+    "/api/v1/auth/me/profile": {
+      "patch": {
+        "operationId": "AuthController_updateMyProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/change-password": {
+      "post": {
+        "operationId": "AuthController_changeMyPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiSuccessEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ChangePasswordResponseDto"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/auth/accept-teacher-invite": {
       "post": {
         "operationId": "AuthController_acceptTeacherInvite",
@@ -1233,6 +1312,44 @@
         ]
       }
     },
+    "/api/v1/admin/students/{profileId}/enrollment": {
+      "patch": {
+        "operationId": "AdminStudentsController_updateEnrollment",
+        "parameters": [
+          {
+            "name": "profileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStudentEnrollmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Assign or update student academic cohort enrollment"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Students"
+        ]
+      }
+    },
     "/api/v1/admin/teachers": {
       "post": {
         "operationId": "TeachersController_provisionTeacher",
@@ -1409,6 +1526,42 @@
             "name": "sectionId",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Teachers"
+        ]
+      }
+    },
+    "/api/v1/students/me/teachers": {
+      "get": {
+        "operationId": "TeachersController_getStudentTeacherDirectory",
+        "parameters": [
+          {
+            "name": "departmentId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": true,
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -1612,6 +1765,100 @@
         "parameters": [
           {
             "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Routine"
+        ]
+      }
+    },
+    "/api/v1/admin/routine/exceptions": {
+      "get": {
+        "operationId": "RoutineController_listExceptions",
+        "parameters": [
+          {
+            "name": "routineEntryId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Routine"
+        ]
+      }
+    },
+    "/api/v1/admin/routine/{id}/exceptions": {
+      "post": {
+        "operationId": "RoutineController_createException",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoutineExceptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Routine"
+        ]
+      }
+    },
+    "/api/v1/admin/routine/exceptions/{exceptionId}": {
+      "delete": {
+        "operationId": "RoutineController_deleteException",
+        "parameters": [
+          {
+            "name": "exceptionId",
             "required": true,
             "in": "path",
             "schema": {
@@ -1897,6 +2144,11 @@
         "requestBody": {
           "required": true,
           "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNoticeDto"
+              }
+            },
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateNoticeDto"
@@ -1935,6 +2187,11 @@
         "requestBody": {
           "required": true,
           "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNoticeDto"
+              }
+            },
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateNoticeDto"
@@ -2064,6 +2321,34 @@
       "get": {
         "operationId": "NoticesController_getTeacherFeed",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Notices"
+        ]
+      }
+    },
+    "/api/v1/notices/{id}/download": {
+      "get": {
+        "operationId": "NoticesController_downloadAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -2369,6 +2654,44 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assignments"
+        ]
+      }
+    },
+    "/api/v1/teachers/me/submissions/{submissionId}/review": {
+      "post": {
+        "operationId": "AssignmentsController_reviewSubmission",
+        "parameters": [
+          {
+            "name": "submissionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSubmissionDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -2854,6 +3177,25 @@
         ]
       }
     },
+    "/api/v1/students/me/exams": {
+      "get": {
+        "operationId": "ResultsController_getStudentExams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Exams & Results"
+        ]
+      }
+    },
     "/api/v1/students/me/results": {
       "get": {
         "operationId": "ResultsController_getStudentResults",
@@ -3039,6 +3381,47 @@
             "default": false
           }
         }
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "+8801712345678"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "ChangePasswordResponseDto": {
+        "type": "object",
+        "properties": {
+          "passwordChanged": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "passwordChanged"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
       },
       "AcceptTeacherInviteDto": {
         "type": "object",
@@ -3521,6 +3904,10 @@
           "DEACTIVATED"
         ]
       },
+      "UpdateStudentEnrollmentDto": {
+        "type": "object",
+        "properties": {}
+      },
       "ProvisionTeacherDto": {
         "type": "object",
         "properties": {
@@ -3696,6 +4083,52 @@
             "example": "Room 302"
           }
         }
+      },
+      "RoutineExceptionType": {
+        "type": "string",
+        "enum": [
+          "CANCELLED",
+          "RESCHEDULED"
+        ]
+      },
+      "CreateRoutineExceptionDto": {
+        "type": "object",
+        "properties": {
+          "exceptionDate": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "YYYY-MM-DD"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoutineExceptionType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "overrideStartTime": {
+            "type": "string",
+            "example": "11:00",
+            "description": "Required for RESCHEDULED"
+          },
+          "overrideEndTime": {
+            "type": "string",
+            "example": "12:00",
+            "description": "Required for RESCHEDULED"
+          },
+          "overrideRoom": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "exceptionDate",
+          "type"
+        ]
       },
       "AttendanceStatus": {
         "type": "string",
@@ -4012,6 +4445,31 @@
           "maxMarks"
         ]
       },
+      "ReviewSubmissionStatus": {
+        "type": "string",
+        "enum": [
+          "UNDER_REVIEW",
+          "RETURNED_FOR_REVISION"
+        ]
+      },
+      "ReviewSubmissionDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewSubmissionStatus"
+              }
+            ]
+          },
+          "feedback": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "GradeSubmissionDto": {
         "type": "object",
         "properties": {
@@ -4125,6 +4583,11 @@
           },
           "examDateUtc": {
             "type": "string"
+          },
+          "venue": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Room 302 / Main Hall"
           },
           "components": {
             "type": "array",

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -15,10 +16,12 @@ import type {
   AcceptTeacherInviteDto,
   AuthTokensDto,
   AuthUserSummaryDto,
+  ChangePasswordDto,
   LoginDto,
   LogoutDto,
   RefreshResponseDto,
   RefreshTokenDto,
+  UpdateProfileDto,
 } from './dto/auth.dto.js';
 import { JwtTokenService } from './jwt-token.service.js';
 
@@ -474,5 +477,89 @@ export class AuthService {
         email: invite.user.email,
       };
     });
+  }
+
+  async updateMyProfile(user: AuthenticatedUser, dto: UpdateProfileDto) {
+    const phone = dto.phone.trim();
+
+    await this.prisma.$transaction(async (tx) => {
+      const existingPhone = await tx.user.findFirst({
+        where: { phone, id: { not: user.id } },
+        select: { id: true },
+      });
+      if (existingPhone) {
+        throw new ConflictException({
+          code: 'PHONE_ALREADY_REGISTERED',
+          message: 'Phone number is already in use',
+        });
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { phone },
+      });
+
+      await this.auditService.record(
+        {
+          actorUserId: user.id,
+          action: 'AUTH_PROFILE_UPDATED',
+          entityType: 'user',
+          entityId: user.id,
+          metadata: { fields: ['phone'] },
+        },
+        tx,
+      );
+    });
+
+    return this.getMe(user);
+  }
+
+  async changeMyPassword(user: AuthenticatedUser, dto: ChangePasswordDto) {
+    const dbUser = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, passwordHash: true, isActive: true },
+    });
+    if (!dbUser || !dbUser.isActive) {
+      throw new NotFoundException('User not found');
+    }
+    if (!dbUser.passwordHash) {
+      throw new BadRequestException('Password login is not configured for this account');
+    }
+
+    const validCurrent = await this.passwordHasher.verifyPassword(
+      dbUser.passwordHash,
+      dto.currentPassword,
+    );
+    if (!validCurrent) {
+      throw new UnauthorizedException({
+        code: 'INVALID_CURRENT_PASSWORD',
+        message: 'Current password is incorrect',
+      });
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('New password must be different from current password');
+    }
+
+    const nextHash = await this.passwordHasher.hashPassword(dto.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: nextHash },
+      });
+
+      await this.auditService.record(
+        {
+          actorUserId: user.id,
+          action: 'AUTH_PASSWORD_CHANGED',
+          entityType: 'user',
+          entityId: user.id,
+        },
+        tx,
+      );
+    });
+
+    return { passwordChanged: true };
   }
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/saic_tokens.dart';
+import '../../../core/network/download_launcher.dart';
 import '../../../core/network/dto/academic_module_dtos.dart';
 import '../../../core/widgets/saic_app_bar.dart';
 import '../../../core/widgets/saic_cards.dart';
@@ -12,10 +13,13 @@ import '../../../l10n/app_localizations.dart';
 import '../../academic_modules/data/academic_modules_repository.dart';
 import '../../authentication/application/auth_controller.dart';
 
-final studentNoticesProvider = FutureProvider<List<NoticeDto>>((ref) async {
-  ref.watch(authControllerProvider.select((s) => s.user?.id));
-  return ref.read(academicModulesRepositoryProvider).fetchStudentNotices();
-}, retry: (retryCount, error) => null);
+final studentNoticesProvider =
+    FutureProvider<CachedResourceResult<List<NoticeDto>>>((ref) async {
+      final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+      return ref
+          .read(academicModulesRepositoryProvider)
+          .fetchStudentNoticesCached(userId ?? '');
+    }, retry: (retryCount, error) => null);
 
 class NoticesScreen extends ConsumerWidget {
   const NoticesScreen({super.key});
@@ -33,7 +37,12 @@ class NoticesScreen extends ConsumerWidget {
     }
   }
 
-  void _openDetail(BuildContext context, NoticeDto notice) {
+  void _openDetail(
+    BuildContext context,
+    WidgetRef ref,
+    NoticeDto notice,
+    AppLocalizations l10n,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -61,6 +70,32 @@ class NoticesScreen extends ConsumerWidget {
             ),
             const SizedBox(height: SaicSpacing.xs),
             Text(notice.body, style: Theme.of(sheetCtx).textTheme.bodyMedium),
+            if (notice.attachmentFilename != null &&
+                notice.attachmentFilename!.isNotEmpty) ...[
+              const SizedBox(height: SaicSpacing.md),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    final dl = await ref
+                        .read(academicModulesRepositoryProvider)
+                        .fetchNoticeDownload(notice.id);
+                    await ref
+                        .read(downloadLauncherProvider)
+                        .launchDownload((dl['downloadUrl'] as String?) ?? '');
+                  } catch (err) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(err.toString())),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.attach_file, size: 18),
+                label: Text(
+                  '${l10n.openAttachmentButton}: ${notice.attachmentFilename}',
+                ),
+              ),
+            ],
             const SizedBox(height: SaicSpacing.lg),
           ],
         ),
@@ -84,11 +119,21 @@ class NoticesScreen extends ConsumerWidget {
         child: RefreshIndicator(
           onRefresh: () => ref.refresh(studentNoticesProvider.future),
           child: noticesAsync.when(
-            data: (notices) {
+            data: (result) {
+              final notices = result.data;
               if (notices.isEmpty) {
                 return ListView(
                   padding: const EdgeInsets.all(SaicSpacing.md),
                   children: [
+                    if (result.isFromCache) ...[
+                      SaicSurfaceCard(
+                        child: Text(
+                          l10n.offlineCachedBanner,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(height: SaicSpacing.sm),
+                    ],
                     SaicEmptyState(
                       icon: Icons.notifications_none_outlined,
                       title: l10n.noticesEmptyTitle,
@@ -99,11 +144,27 @@ class NoticesScreen extends ConsumerWidget {
               }
               return ListView.separated(
                 padding: const EdgeInsets.all(SaicSpacing.md),
-                itemCount: notices.length,
+                itemCount: notices.length + (result.isFromCache ? 1 : 0),
                 separatorBuilder: (ctx, i) =>
                     const SizedBox(height: SaicSpacing.xs),
                 itemBuilder: (context, index) {
-                  final notice = notices[index];
+                  if (result.isFromCache && index == 0) {
+                    return SaicSurfaceCard(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 16),
+                          const SizedBox(width: SaicSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              l10n.offlineCachedBanner,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final notice = notices[result.isFromCache ? index - 1 : index];
                   final published = notice.publishedAtUtc != null
                       ? DateFormat('d MMM yyyy').format(
                           DateTime.parse(notice.publishedAtUtc!)
@@ -112,7 +173,7 @@ class NoticesScreen extends ConsumerWidget {
                         )
                       : '';
                   return SaicSurfaceCard(
-                    onTap: () => _openDetail(context, notice),
+                    onTap: () => _openDetail(context, ref, notice, l10n),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
