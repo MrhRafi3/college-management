@@ -13,6 +13,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../academic_modules/data/academic_modules_repository.dart';
 import '../../authentication/application/auth_controller.dart';
 import '../../authentication/data/auth_repository.dart';
+import '../../notifications/application/notifications_controller.dart';
 import '../../routine/presentation/routine_screen.dart';
 
 final teacherAssignmentsProvider =
@@ -43,7 +44,8 @@ class TeacherHomeScreen extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final assignmentsAsync = ref.watch(teacherAssignmentsProvider);
     final routineAsync = ref.watch(teacherRoutineProvider);
-    final noticesAsync = ref.watch(teacherNoticesProvider);
+    final unreadCount =
+        ref.watch(unreadNotificationCountProvider).value ?? 0;
     final scheme = Theme.of(context).colorScheme;
     final canGradeExams =
         authState.user?.permissions.contains(AppPermissions.assignmentGrade) ??
@@ -53,41 +55,8 @@ class TeacherHomeScreen extends ConsumerWidget {
       appBar: SaicPortalAppBar(
         title: l10n.teacherHomeTitle,
         fullName: authState.user?.fullName,
-        onNotificationsPressed: () => showModalBottomSheet<void>(
-          context: context,
-          builder: (sheetCtx) => Padding(
-            padding: const EdgeInsets.all(SaicSpacing.lg),
-            child: noticesAsync.when(
-              data: (items) => Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.noticesTitle,
-                    style: Theme.of(sheetCtx).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: SaicSpacing.xs),
-                  if (items.isEmpty)
-                    Text(l10n.noticesEmptyTitle)
-                  else
-                    ...items
-                        .take(4)
-                        .map(
-                          (n) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: SaicSpacing.xs,
-                            ),
-                            child: Text('• [${n.priority}] ${n.title}'),
-                          ),
-                        ),
-                ],
-              ),
-              loading: () => const SaicLoadingView(),
-              error: (err, st) => Text(l10n.noticesEmptyTitle),
-            ),
-          ),
-        ),
+        unreadNotificationsCount: unreadCount,
+        onNotificationsPressed: () => context.push('/teacher/notifications'),
         onProfilePressed: () => context.go('/teacher/profile'),
       ),
       body: SafeArea(

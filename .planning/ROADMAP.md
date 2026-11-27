@@ -19,11 +19,12 @@ SAIC CAMPUS delivers a unified digital campus platform for SAIC Institute of Man
 - [x] **Phase 2: Academic Database and Authentication** - Database-driven academic hierarchy (Diploma 12 depts + BSc 5 depts), RBAC permissions, student registration + ID verification, and teacher invite flow *(Verified at `8795cdc`)*
 - [~] **Phase 3: Mobile Application and Admin Core** - `SaicTheme` Light/Dark, `bn`/`en` l10n, Student/Teacher/Admin dashboards, and profile view implemented; **Gaps in Phase A:** Self-service profile edit (A6) and Accessibility pass (A9)
 - [~] **Phase 4: Academic Management** - Admin Web academic CRUD, teacher assignments, conflict-checked routine management implemented; **Gaps in Phase A:** Admin student enrollment UI (A4), Schedule exceptions (A8.1), and Teacher Directory (A8.2)
-- [~] **Phase 5: Notices and Notifications** - Notice lifecycle and audience targeting implemented; **Gap in Phase A:** Notice file attachments (A2); **Future Phase B:** In-app notification center, FCM push, preferences, retry queues
+- [x] **Phase 5: Notices and Notifications** - Notice lifecycle, attachments, in-app notification center, preferences, and FCM/APNs push infrastructure *(Verified Phase B)*
 - [~] **Phase 6: Attendance and Assignments** - Attendance sessions/audit/analytics and assignment creation/grading implemented; **Gap in Phase A:** `SubmissionStatus` lifecycle (`LATE_SUBMITTED`, `UNDER_REVIEW`, `RETURNED_FOR_REVISION`) (A1)
 - [~] **Phase 7: Study Resources and Results** - Study resource library, exam definitions, configurable Diploma/BSc grading rules, and result publication implemented; **Gaps in Phase A:** Mobile study material download launch (A3) and Exam room/venue + Student Exam Schedule screen (A5)
 - [x] **Phase A: V1 Core Feature Completion & Gap Closure** - Bounded execution closing A1–A9 across Backend, Admin Web, and Mobile *(Verified 2026-11-27)*
-- [ ] **Phase 8 / Phase B & C: Notifications, Performance, Security and Testing** - Future: Phase B notifications/messaging & Phase C hardening (except A7 Drift offline cache fallback completed in Phase A)
+- [x] **Phase B: Notifications & Messaging** - Notification schema, device token lifecycle, FCM/APNs HTTP v1 provider, bounded retry outbox, preferences, mobile notification center & deep linking *(Verified 2026-11-27; live FCM/APNs/Email/SMS credentials deferred)*
+- [ ] **Phase 8 / Phase C: Performance, Security and Testing** - Future: Phase C hardening (except A7 Drift offline cache fallback completed in Phase A)
 - [ ] **Phase 9 / Phase D: Pilot and Production Release** - Future: Staging rollout, staff training, monitoring/alerts, and human-gated production release
 
 ## Phase A Details (Active)

@@ -50,8 +50,8 @@ Requirements derived from [docs/SRS.md](file:///Users/rafi/Documents/PROJECTS/SA
 ### Notices & Notifications (Phase 5 — Phase A Gap: A2; Phase B: NOTF-01, NOTF-02)
 
 - [~] **NOTC-01**: Notice management supports Draft/Published/Archived lifecycle and granular audience targeting *(Notice file attachments in Phase A — A2)*
-- [ ] **NOTF-01**: In-app notification center implemented with read/unread tracking, deep links, and user notification preferences *(Future Phase B)*
-- [ ] **NOTF-02**: FCM push notification pipeline and idempotency protections *(Future Phase B)*
+- [x] **NOTF-01**: In-app notification center implemented with read/unread tracking, deep links, and user notification preferences *(Phase B)*
+- [x] **NOTF-02**: FCM push notification pipeline and idempotency protections *(Phase B; live credentials deferred)*
 
 ### Attendance & Assignments (Phase 6 — Phase A Gap: A1)
 
@@ -91,7 +91,7 @@ Requirements derived from [docs/SRS.md](file:///Users/rafi/Documents/PROJECTS/SA
 | UIUX-03, PROF-01 | Phase 3 / Phase A (A6, A9) | Complete (Phase A) |
 | ACMG-01, ROUT-01..03, DIRC-01 | Phase 4 / Phase A (A4, A8) | Complete (Phase A) |
 | NOTC-01 | Phase 5 / Phase A (A2) | Complete (Phase A) |
-| NOTF-01, NOTF-02 | Phase 5 / Phase B | Pending (Phase B) |
+| NOTF-01, NOTF-02 | Phase 5 / Phase B | Complete (Phase B) |
 | ATND-01, ATND-02, ASGN-01 | Phase 6 | Complete (`8795cdc`) |
 | ASGN-02 | Phase 6 / Phase A (A1) | Complete (Phase A) |
 | RESC-01, EXAM-01 | Phase 7 / Phase A (A3, A5) | Complete (Phase A) |

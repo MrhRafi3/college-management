@@ -13,6 +13,7 @@ import '../../attendance/presentation/student_attendance_screen.dart';
 import '../../authentication/application/auth_controller.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../../notices/presentation/notices_screen.dart';
+import '../../notifications/application/notifications_controller.dart';
 import '../../results/presentation/student_results_screen.dart';
 import '../../routine/presentation/routine_screen.dart';
 
@@ -63,6 +64,8 @@ class StudentHomeScreen extends ConsumerWidget {
     final noticesAsync = ref.watch(studentNoticesProvider);
     final assignmentsAsync = ref.watch(studentAssignmentsProvider);
     final resultsAsync = ref.watch(studentResultsProvider);
+    final unreadCount =
+        ref.watch(unreadNotificationCountProvider).value ?? 0;
     final scheme = Theme.of(context).colorScheme;
     final todayDay = _todayWeekdayEnum();
 
@@ -70,7 +73,8 @@ class StudentHomeScreen extends ConsumerWidget {
       appBar: SaicPortalAppBar(
         title: l10n.studentHomeTitle,
         fullName: authState.user?.fullName,
-        onNotificationsPressed: () => context.go('/student/notices'),
+        unreadNotificationsCount: unreadCount,
+        onNotificationsPressed: () => context.push('/student/notifications'),
         onProfilePressed: () => context.go('/student/profile'),
       ),
       body: SafeArea(

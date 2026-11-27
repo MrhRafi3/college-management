@@ -1051,6 +1051,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rescheduled'**
   String get classRescheduledLabel;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get notificationsEmptyTitle;
+
+  /// No description provided for @notificationsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates about notices, assignments, routine changes, and results will appear here.'**
+  String get notificationsEmptyBody;
+
+  /// No description provided for @markAllReadButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get markAllReadButton;
+
+  /// No description provided for @notificationPreferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Preferences'**
+  String get notificationPreferencesTitle;
+
+  /// No description provided for @pushNotificationsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Push notifications'**
+  String get pushNotificationsLabel;
+
+  /// No description provided for @inAppNotificationsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app notifications'**
+  String get inAppNotificationsLabel;
+
+  /// No description provided for @pushPermissionDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Push notifications are disabled'**
+  String get pushPermissionDeniedTitle;
+
+  /// No description provided for @pushPermissionDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable notifications in your device settings to receive real-time alerts. In-app notifications will still appear here.'**
+  String get pushPermissionDeniedBody;
+
+  /// No description provided for @pushNotConfiguredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Push delivery is not configured on this build. In-app notifications remain active.'**
+  String get pushNotConfiguredBody;
+
+  /// No description provided for @categoryNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Notices'**
+  String get categoryNotice;
+
+  /// No description provided for @categoryAssignment.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignments'**
+  String get categoryAssignment;
+
+  /// No description provided for @categoryAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get categoryAttendance;
+
+  /// No description provided for @categoryResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Results'**
+  String get categoryResult;
+
+  /// No description provided for @categoryRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Class Routine'**
+  String get categoryRoutine;
+
+  /// No description provided for @categoryVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Verification'**
+  String get categoryVerification;
+
+  /// No description provided for @categorySystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get categorySystem;
+
+  /// No description provided for @preferencesSavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification preferences saved.'**
+  String get preferencesSavedMessage;
 }
 
 class _AppLocalizationsDelegate

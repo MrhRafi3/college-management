@@ -513,4 +513,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get classRescheduledLabel => 'Rescheduled';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsEmptyTitle => 'No notifications yet';
+
+  @override
+  String get notificationsEmptyBody =>
+      'Updates about notices, assignments, routine changes, and results will appear here.';
+
+  @override
+  String get markAllReadButton => 'Mark all read';
+
+  @override
+  String get notificationPreferencesTitle => 'Notification Preferences';
+
+  @override
+  String get pushNotificationsLabel => 'Push notifications';
+
+  @override
+  String get inAppNotificationsLabel => 'In-app notifications';
+
+  @override
+  String get pushPermissionDeniedTitle => 'Push notifications are disabled';
+
+  @override
+  String get pushPermissionDeniedBody =>
+      'Enable notifications in your device settings to receive real-time alerts. In-app notifications will still appear here.';
+
+  @override
+  String get pushNotConfiguredBody =>
+      'Push delivery is not configured on this build. In-app notifications remain active.';
+
+  @override
+  String get categoryNotice => 'Notices';
+
+  @override
+  String get categoryAssignment => 'Assignments';
+
+  @override
+  String get categoryAttendance => 'Attendance';
+
+  @override
+  String get categoryResult => 'Results';
+
+  @override
+  String get categoryRoutine => 'Class Routine';
+
+  @override
+  String get categoryVerification => 'Account Verification';
+
+  @override
+  String get categorySystem => 'System';
+
+  @override
+  String get preferencesSavedMessage => 'Notification preferences saved.';
 }

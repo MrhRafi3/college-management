@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { PasswordHasherService } from '../common/crypto/password-hasher.service.js';
-import { AccountStatus, Prisma, VerificationDecisionStatus } from '../generated/prisma/client.js';
+import {
+  AccountStatus,
+  NotificationCategory,
+  Prisma,
+  VerificationDecisionStatus,
+} from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { SYSTEM_ROLES } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FileValidationService } from '../storage/file-validation.service.js';
@@ -33,6 +39,7 @@ export class VerificationService {
     private readonly fileValidation: FileValidationService,
     @Inject(STORAGE_PROVIDER) private readonly storageProvider: StorageProvider,
     private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   private async validateAcademicPlacement(input: {
@@ -667,70 +674,152 @@ export class VerificationService {
 
   async approveRequest(actorUserId: string, requestId: string, dto: ApproveVerificationDto) {
     const now = new Date();
-    return this.prisma.$transaction(
-      async (tx) => {
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const req = await tx.verificationRequest.findUnique({
+            where: { id: requestId },
+            include: { studentProfile: { include: { user: true } } },
+          });
+          if (!req) {
+            throw new NotFoundException('Verification request not found');
+          }
+          if (
+            req.status !== VerificationDecisionStatus.PENDING_VERIFICATION &&
+            req.status !== VerificationDecisionStatus.UNDER_REVIEW
+          ) {
+            throw new BadRequestException(`Cannot approve request with status ${req.status}`);
+          }
+
+          const duplicate = await tx.studentProfile.findFirst({
+            where: {
+              id: { not: req.studentProfileId },
+              verifiedStudentIdNumber: req.submittedStudentIdNumber,
+            },
+            select: { id: true },
+          });
+
+          if (duplicate) {
+            throw new ConflictException({
+              code: 'DUPLICATE_STUDENT_ID',
+              message: `Student ID ${req.submittedStudentIdNumber} is already verified for another student`,
+            });
+          }
+
+          await tx.studentProfile.update({
+            where: { id: req.studentProfileId },
+            data: {
+              studentIdNumber: req.submittedStudentIdNumber,
+              verifiedStudentIdNumber: req.submittedStudentIdNumber,
+            },
+          });
+
+          await tx.user.update({
+            where: { id: req.studentProfile.userId },
+            data: { accountStatus: AccountStatus.VERIFIED },
+          });
+
+          const updated = await tx.verificationRequest.update({
+            where: { id: req.id },
+            data: {
+              status: VerificationDecisionStatus.VERIFIED,
+              reviewedById: actorUserId,
+              reviewedAtUtc: now,
+              reviewNotes: dto.reviewNotes?.trim() || null,
+              rejectionReason: null,
+            },
+          });
+
+          await this.auditService.record(
+            {
+              actorUserId,
+              action: 'VERIFICATION_APPROVED',
+              entityType: 'verification_request',
+              entityId: req.id,
+              metadata: {
+                studentUserId: req.studentProfile.userId,
+                studentIdNumber: req.submittedStudentIdNumber,
+              },
+            },
+            tx,
+          );
+
+          return {
+            id: updated.id,
+            status: updated.status,
+            verifiedStudentIdNumber: req.submittedStudentIdNumber,
+            studentUserId: req.studentProfile.userId,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      )
+      .then((result) => {
+        void this.notificationsService
+          .dispatchToUsers({
+            recipientUserIds: [result.studentUserId],
+            category: NotificationCategory.VERIFICATION,
+            type: 'VERIFICATION_APPROVED',
+            title: 'Account Verified',
+            body: 'Your student verification request has been approved.',
+            deepLinkRoute: '/student',
+            metadata: { requestId: result.id },
+            idempotencyKeyPrefix: `verification:approved:${result.id}`,
+          })
+          .catch(() => undefined);
+
+        return {
+          id: result.id,
+          status: result.status,
+          verifiedStudentIdNumber: result.verifiedStudentIdNumber,
+        };
+      });
+  }
+
+  async rejectRequest(actorUserId: string, requestId: string, dto: RejectVerificationDto) {
+    const now = new Date();
+    return this.prisma
+      .$transaction(async (tx) => {
         const req = await tx.verificationRequest.findUnique({
           where: { id: requestId },
-          include: { studentProfile: { include: { user: true } } },
+          include: { studentProfile: true },
         });
         if (!req) {
           throw new NotFoundException('Verification request not found');
         }
-        if (
-          req.status !== VerificationDecisionStatus.PENDING_VERIFICATION &&
-          req.status !== VerificationDecisionStatus.UNDER_REVIEW
-        ) {
-          throw new BadRequestException(`Cannot approve request with status ${req.status}`);
-        }
-
-        const duplicate = await tx.studentProfile.findFirst({
-          where: {
-            id: { not: req.studentProfileId },
-            verifiedStudentIdNumber: req.submittedStudentIdNumber,
-          },
-          select: { id: true },
-        });
-
-        if (duplicate) {
-          throw new ConflictException({
-            code: 'DUPLICATE_STUDENT_ID',
-            message: `Student ID ${req.submittedStudentIdNumber} is already verified for another student`,
-          });
+        if (req.status === VerificationDecisionStatus.VERIFIED) {
+          throw new BadRequestException('Cannot reject an already verified request');
         }
 
         await tx.studentProfile.update({
           where: { id: req.studentProfileId },
-          data: {
-            studentIdNumber: req.submittedStudentIdNumber,
-            verifiedStudentIdNumber: req.submittedStudentIdNumber,
-          },
+          data: { verifiedStudentIdNumber: null },
         });
 
         await tx.user.update({
           where: { id: req.studentProfile.userId },
-          data: { accountStatus: AccountStatus.VERIFIED },
+          data: { accountStatus: AccountStatus.REJECTED },
         });
 
         const updated = await tx.verificationRequest.update({
           where: { id: req.id },
           data: {
-            status: VerificationDecisionStatus.VERIFIED,
+            status: VerificationDecisionStatus.REJECTED,
             reviewedById: actorUserId,
             reviewedAtUtc: now,
+            rejectionReason: dto.rejectionReason.trim(),
             reviewNotes: dto.reviewNotes?.trim() || null,
-            rejectionReason: null,
           },
         });
 
         await this.auditService.record(
           {
             actorUserId,
-            action: 'VERIFICATION_APPROVED',
+            action: 'VERIFICATION_REJECTED',
             entityType: 'verification_request',
             entityId: req.id,
             metadata: {
               studentUserId: req.studentProfile.userId,
-              studentIdNumber: req.submittedStudentIdNumber,
+              rejectionReason: updated.rejectionReason,
             },
           },
           tx,
@@ -739,67 +828,29 @@ export class VerificationService {
         return {
           id: updated.id,
           status: updated.status,
-          verifiedStudentIdNumber: req.submittedStudentIdNumber,
+          rejectionReason: updated.rejectionReason,
+          studentUserId: req.studentProfile.userId,
         };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-  }
+      })
+      .then((result) => {
+        void this.notificationsService
+          .dispatchToUsers({
+            recipientUserIds: [result.studentUserId],
+            category: NotificationCategory.VERIFICATION,
+            type: 'VERIFICATION_REJECTED',
+            title: 'Verification Update',
+            body: 'Your verification request requires correction and resubmission.',
+            deepLinkRoute: '/student',
+            metadata: { requestId: result.id },
+            idempotencyKeyPrefix: `verification:rejected:${result.id}`,
+          })
+          .catch(() => undefined);
 
-  async rejectRequest(actorUserId: string, requestId: string, dto: RejectVerificationDto) {
-    const now = new Date();
-    return this.prisma.$transaction(async (tx) => {
-      const req = await tx.verificationRequest.findUnique({
-        where: { id: requestId },
-        include: { studentProfile: true },
+        return {
+          id: result.id,
+          status: result.status,
+          rejectionReason: result.rejectionReason,
+        };
       });
-      if (!req) {
-        throw new NotFoundException('Verification request not found');
-      }
-      if (req.status === VerificationDecisionStatus.VERIFIED) {
-        throw new BadRequestException('Cannot reject an already verified request');
-      }
-
-      await tx.studentProfile.update({
-        where: { id: req.studentProfileId },
-        data: { verifiedStudentIdNumber: null },
-      });
-
-      await tx.user.update({
-        where: { id: req.studentProfile.userId },
-        data: { accountStatus: AccountStatus.REJECTED },
-      });
-
-      const updated = await tx.verificationRequest.update({
-        where: { id: req.id },
-        data: {
-          status: VerificationDecisionStatus.REJECTED,
-          reviewedById: actorUserId,
-          reviewedAtUtc: now,
-          rejectionReason: dto.rejectionReason.trim(),
-          reviewNotes: dto.reviewNotes?.trim() || null,
-        },
-      });
-
-      await this.auditService.record(
-        {
-          actorUserId,
-          action: 'VERIFICATION_REJECTED',
-          entityType: 'verification_request',
-          entityId: req.id,
-          metadata: {
-            studentUserId: req.studentProfile.userId,
-            rejectionReason: updated.rejectionReason,
-          },
-        },
-        tx,
-      );
-
-      return {
-        id: updated.id,
-        status: updated.status,
-        rejectionReason: updated.rejectionReason,
-      };
-    });
   }
 }

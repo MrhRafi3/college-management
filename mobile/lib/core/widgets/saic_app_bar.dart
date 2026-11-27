@@ -8,6 +8,7 @@ class SaicPortalAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.fullName,
     this.onNotificationsPressed,
+    this.unreadNotificationsCount = 0,
     this.onProfilePressed,
     this.extraActions = const <Widget>[],
   });
@@ -15,6 +16,7 @@ class SaicPortalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final String? fullName;
   final VoidCallback? onNotificationsPressed;
+  final int unreadNotificationsCount;
   final VoidCallback? onProfilePressed;
   final List<Widget> extraActions;
 
@@ -45,7 +47,11 @@ class SaicPortalAppBar extends StatelessWidget implements PreferredSizeWidget {
           IconButton(
             tooltip: l10n.notificationsTooltip,
             onPressed: onNotificationsPressed,
-            icon: const Icon(Icons.notifications_outlined),
+            icon: Badge.count(
+              count: unreadNotificationsCount,
+              isLabelVisible: unreadNotificationsCount > 0,
+              child: const Icon(Icons.notifications_outlined),
+            ),
           ),
         if (onProfilePressed != null)
           Padding(

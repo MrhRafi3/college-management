@@ -14,6 +14,7 @@ import { storageConfig } from './config/storage.config.js';
 import { HealthModule } from './health/health.module.js';
 import { MaterialsModule } from './materials/materials.module.js';
 import { NoticesModule } from './notices/notices.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ResultsModule } from './results/results.module.js';
 import { RoutineModule } from './routine/routine.module.js';
@@ -48,6 +49,7 @@ import { VerificationModule } from './verification/verification.module.js';
     RoutineModule,
     AttendanceModule,
     NoticesModule,
+    NotificationsModule,
     MaterialsModule,
     AssignmentsModule,
     ResultsModule,

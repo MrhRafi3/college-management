@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dto/auth_dtos.dart';
+import '../../notifications/application/push_notification_service.dart';
 import '../data/auth_repository.dart';
 
 enum AuthSessionStatus { unauthenticated, authenticated }
@@ -207,6 +208,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    await ref.read(pushNotificationServiceProvider).unregisterOnLogout();
     await _repo.logout();
     state = const AuthState.unauthenticated();
   }

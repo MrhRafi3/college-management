@@ -12,8 +12,10 @@ import {
   NoticeAudienceType,
   NoticePriority,
   NoticeStatus,
+  NotificationCategory,
   Prisma,
 } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PERMISSIONS } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FileValidationService } from '../storage/file-validation.service.js';
@@ -48,6 +50,7 @@ export class NoticesService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly fileValidation: FileValidationService,
+    private readonly notificationsService: NotificationsService,
     @Inject(STORAGE_PROVIDER) private readonly storageProvider: StorageProvider,
   ) {}
 
@@ -316,8 +319,8 @@ export class NoticesService {
     const existing = await this.prisma.notice.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Notice not found');
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.notice.update({
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.notice.update({
         where: { id },
         data: {
           status: nextStatus,
@@ -342,8 +345,94 @@ export class NoticesService {
         tx,
       );
 
-      return updated;
+      return row;
     });
+
+    if (nextStatus === NoticeStatus.PUBLISHED) {
+      void this.notifyNoticePublished(updated).catch(() => undefined);
+    }
+
+    return updated;
+  }
+
+  private async notifyNoticePublished(notice: {
+    id: string;
+    title: string;
+    audienceType: NoticeAudienceType;
+    targetRole: string | null;
+    programId: string | null;
+    departmentId: string | null;
+    sessionId: string | null;
+    batchId: string | null;
+    sectionId: string | null;
+  }) {
+    const studentIds: string[] = [];
+    const teacherIds: string[] = [];
+
+    const needStudents =
+      notice.audienceType !== NoticeAudienceType.ROLE || notice.targetRole === 'STUDENT';
+    const needTeachers =
+      notice.audienceType === NoticeAudienceType.INSTITUTION ||
+      (notice.audienceType === NoticeAudienceType.ROLE && notice.targetRole === 'TEACHER');
+
+    if (needStudents) {
+      const students = await this.prisma.studentProfile.findMany({
+        where: {
+          user: { accountStatus: AccountStatus.VERIFIED, isActive: true },
+          ...(notice.audienceType === NoticeAudienceType.PROGRAM && notice.programId
+            ? { programId: notice.programId }
+            : {}),
+          ...(notice.audienceType === NoticeAudienceType.DEPARTMENT && notice.departmentId
+            ? { departmentId: notice.departmentId }
+            : {}),
+          ...(notice.audienceType === NoticeAudienceType.SESSION && notice.sessionId
+            ? { sessionId: notice.sessionId }
+            : {}),
+          ...(notice.audienceType === NoticeAudienceType.BATCH && notice.batchId
+            ? { batchId: notice.batchId }
+            : {}),
+          ...(notice.audienceType === NoticeAudienceType.SECTION && notice.sectionId
+            ? { sectionId: notice.sectionId }
+            : {}),
+        },
+        select: { userId: true },
+      });
+      studentIds.push(...students.map((s) => s.userId));
+    }
+
+    if (needTeachers) {
+      const teachers = await this.prisma.teacherProfile.findMany({
+        where: { isActive: true, user: { isActive: true } },
+        select: { userId: true },
+      });
+      teacherIds.push(...teachers.map((t) => t.userId));
+    }
+
+    if (studentIds.length > 0) {
+      await this.notificationsService.dispatchToUsers({
+        recipientUserIds: studentIds,
+        category: NotificationCategory.NOTICE,
+        type: 'NOTICE_PUBLISHED',
+        title: 'New Notice Published',
+        body: notice.title,
+        deepLinkRoute: '/student/notices',
+        metadata: { noticeId: notice.id },
+        idempotencyKeyPrefix: `notice:published:${notice.id}`,
+      });
+    }
+
+    if (teacherIds.length > 0) {
+      await this.notificationsService.dispatchToUsers({
+        recipientUserIds: teacherIds,
+        category: NotificationCategory.NOTICE,
+        type: 'NOTICE_PUBLISHED',
+        title: 'New Notice Published',
+        body: notice.title,
+        deepLinkRoute: '/teacher/notifications',
+        metadata: { noticeId: notice.id },
+        idempotencyKeyPrefix: `notice:published:${notice.id}`,
+      });
+    }
   }
 
   async listAdmin(query: QueryAdminNoticesDto) {

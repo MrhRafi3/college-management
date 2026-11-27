@@ -46,6 +46,11 @@ const rawEnvSchema = z
     JWT_REFRESH_TTL: z.string().trim().min(1).default('14d'),
     OTP_SMS_DRIVER: z.enum(['console', 'disabled']).default('console'),
     DEMO_LOGIN_ENABLED: z.enum(['true', 'false']).default('false'),
+    FCM_PROJECT_ID: z.string().trim().optional(),
+    FCM_CLIENT_EMAIL: z.string().trim().optional(),
+    FCM_PRIVATE_KEY: z.string().optional(),
+    NOTIFICATION_EMAIL_DRIVER: z.enum(['console', 'disabled']).default('console'),
+    NOTIFICATION_SMS_DRIVER: z.enum(['console', 'disabled']).default('disabled'),
   })
   .superRefine((data, ctx) => {
     if (data.SKIP_DB_CONNECT !== 'true') {

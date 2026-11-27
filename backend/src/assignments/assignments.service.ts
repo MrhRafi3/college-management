@@ -8,7 +8,14 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import { AssignmentStatus, Prisma, SubmissionStatus } from '../generated/prisma/client.js';
+import {
+  AccountStatus,
+  AssignmentStatus,
+  NotificationCategory,
+  Prisma,
+  SubmissionStatus,
+} from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PERMISSIONS, SYSTEM_ROLES } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FileValidationService } from '../storage/file-validation.service.js';
@@ -86,6 +93,7 @@ export class AssignmentsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly fileValidation: FileValidationService,
+    private readonly notificationsService: NotificationsService,
     @Inject(STORAGE_PROVIDER) private readonly storageProvider: StorageProvider,
   ) {}
 
@@ -137,8 +145,8 @@ export class AssignmentsService {
 
     const status = dto.status ?? AssignmentStatus.PUBLISHED;
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const created = await tx.assignment.create({
+      const created = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.assignment.create({
           data: {
             subjectOfferingId: dto.subjectOfferingId,
             teacherProfileId: teacher.id,
@@ -162,14 +170,22 @@ export class AssignmentsService {
             actorUserId,
             action: 'ASSIGNMENT_CREATED',
             entityType: 'assignment',
-            entityId: created.id,
+            entityId: row.id,
             metadata: { subjectOfferingId: dto.subjectOfferingId, status },
           },
           tx,
         );
 
-        return created;
+        return row;
       });
+
+      if (status === AssignmentStatus.PUBLISHED) {
+        void this.notifyAssignmentPublished(created.id, dto.subjectOfferingId, created.title).catch(
+          () => undefined,
+        );
+      }
+
+      return created;
     } catch (error) {
       if (attachmentObjectKey) {
         await this.storageProvider.deleteObject(attachmentObjectKey).catch(() => undefined);
@@ -344,7 +360,7 @@ export class AssignmentsService {
         ? SubmissionStatus.RETURNED_FOR_REVISION
         : SubmissionStatus.UNDER_REVIEW;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.assignmentSubmission.update({
         where: { id: submissionId },
         data: {
@@ -370,6 +386,19 @@ export class AssignmentsService {
 
       return updated;
     });
+
+    if (nextStatus === SubmissionStatus.RETURNED_FOR_REVISION) {
+      void this.notifySubmissionStudent(
+        submission.studentProfileId,
+        'ASSIGNMENT_RETURNED',
+        'Assignment Returned for Revision',
+        `${submission.assignment.title} requires revision.`,
+        `submission:returned:${submissionId}:${Date.now()}`,
+        { assignmentId: submission.assignmentId, submissionId },
+      ).catch(() => undefined);
+    }
+
+    return result;
   }
 
   async gradeSubmission(userId: string, submissionId: string, dto: GradeSubmissionDto) {
@@ -410,7 +439,7 @@ export class AssignmentsService {
       throw new BadRequestException(`marksAwarded cannot exceed maxMarks (${maxMarks})`);
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const gradedResult = await this.prisma.$transaction(async (tx) => {
       const graded = await tx.assignmentSubmission.update({
         where: { id: submissionId },
         data: {
@@ -435,6 +464,75 @@ export class AssignmentsService {
       );
 
       return graded;
+    });
+
+    void this.notifySubmissionStudent(
+      submission.studentProfileId,
+      'ASSIGNMENT_GRADED',
+      'Assignment Graded',
+      `Your submission for "${submission.assignment.title}" has been graded.`,
+      `submission:graded:${submissionId}:${gradedResult.gradedAtUtc?.getTime() ?? ''}`,
+      { assignmentId: submission.assignmentId, submissionId },
+    ).catch(() => undefined);
+
+    return gradedResult;
+  }
+
+  private async notifyAssignmentPublished(
+    assignmentId: string,
+    subjectOfferingId: string,
+    title: string,
+  ) {
+    const offering = await this.prisma.subjectOffering.findUnique({
+      where: { id: subjectOfferingId },
+      select: { sectionId: true },
+    });
+    if (!offering) return;
+
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: {
+        sectionId: offering.sectionId,
+        isActive: true,
+        studentProfile: { user: { accountStatus: AccountStatus.VERIFIED, isActive: true } },
+      },
+      select: { studentProfile: { select: { userId: true } } },
+    });
+
+    await this.notificationsService.dispatchToUsers({
+      recipientUserIds: enrollments.map((e) => e.studentProfile.userId),
+      category: NotificationCategory.ASSIGNMENT,
+      type: 'ASSIGNMENT_PUBLISHED',
+      title: 'New Assignment Posted',
+      body: title,
+      deepLinkRoute: '/student/assignments',
+      metadata: { assignmentId },
+      idempotencyKeyPrefix: `assignment:published:${assignmentId}`,
+    });
+  }
+
+  private async notifySubmissionStudent(
+    studentProfileId: string,
+    type: string,
+    title: string,
+    body: string,
+    idempotencyKeyPrefix: string,
+    metadata: Record<string, unknown>,
+  ) {
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { id: studentProfileId },
+      select: { userId: true },
+    });
+    if (!profile) return;
+
+    await this.notificationsService.dispatchToUsers({
+      recipientUserIds: [profile.userId],
+      category: NotificationCategory.ASSIGNMENT,
+      type,
+      title,
+      body,
+      deepLinkRoute: '/student/assignments',
+      metadata,
+      idempotencyKeyPrefix,
     });
   }
 

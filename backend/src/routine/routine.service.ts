@@ -7,11 +7,14 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import {
+  AccountStatus,
+  NotificationCategory,
   Prisma,
   RoutineExceptionType,
   RoutineStatus,
   Weekday,
 } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateRoutineEntryDto,
@@ -69,6 +72,7 @@ export class RoutineService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   private async assertNoScheduleConflict(
@@ -421,12 +425,13 @@ export class RoutineService {
       throw new BadRequestException('Invalid exceptionDate');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const { created, entry } = await this.prisma.$transaction(async (tx) => {
       const entry = await tx.routineEntry.findUnique({
         where: { id: routineEntryId },
         include: {
           section: { select: { name: true } },
           subject: { select: { code: true } },
+          teacherProfile: { select: { userId: true } },
         },
       });
       if (!entry) {
@@ -579,8 +584,60 @@ export class RoutineService {
         tx,
       );
 
-      return created;
+      return { created, entry };
     });
+
+    void this.notifyRoutineException(created, entry, dto.exceptionDate).catch(() => undefined);
+    return created;
+  }
+
+  private async notifyRoutineException(
+    exception: { id: string; type: RoutineExceptionType },
+    entry: {
+      sectionId: string;
+      subject: { code: string };
+      teacherProfile: { userId: string } | null;
+    },
+    exceptionDate: string,
+  ) {
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: {
+        sectionId: entry.sectionId,
+        isActive: true,
+        studentProfile: { user: { accountStatus: AccountStatus.VERIFIED, isActive: true } },
+      },
+      select: { studentProfile: { select: { userId: true } } },
+    });
+
+    const label =
+      exception.type === RoutineExceptionType.CANCELLED ? 'Class Cancelled' : 'Class Rescheduled';
+    const body = `${entry.subject.code} on ${exceptionDate} (${exception.type.toLowerCase()}).`;
+
+    if (enrollments.length > 0) {
+      await this.notificationsService.dispatchToUsers({
+        recipientUserIds: enrollments.map((e) => e.studentProfile.userId),
+        category: NotificationCategory.ROUTINE,
+        type: `ROUTINE_${exception.type}`,
+        title: label,
+        body,
+        deepLinkRoute: '/student/routine',
+        metadata: { routineExceptionId: exception.id },
+        idempotencyKeyPrefix: `routine:exception:${exception.id}`,
+      });
+    }
+
+    if (entry.teacherProfile?.userId) {
+      await this.notificationsService.dispatchToUsers({
+        recipientUserIds: [entry.teacherProfile.userId],
+        category: NotificationCategory.ROUTINE,
+        type: `ROUTINE_${exception.type}`,
+        title: label,
+        body,
+        deepLinkRoute: '/teacher/routine',
+        metadata: { routineExceptionId: exception.id },
+        idempotencyKeyPrefix: `routine:exception:${exception.id}`,
+      });
+    }
   }
 
   async deleteException(actorUserId: string, exceptionId: string) {

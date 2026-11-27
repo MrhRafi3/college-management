@@ -511,4 +511,61 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get classRescheduledLabel => 'পুনঃনির্ধারিত';
+
+  @override
+  String get notificationsTitle => 'বিজ্ঞপ্তি';
+
+  @override
+  String get notificationsEmptyTitle => 'এখনো কোনো বিজ্ঞপ্তি নেই';
+
+  @override
+  String get notificationsEmptyBody =>
+      'নোটিশ, অ্যাসাইনমেন্ট, রুটিন পরিবর্তন এবং ফলাফলের আপডেট এখানে দেখা যাবে।';
+
+  @override
+  String get markAllReadButton => 'সব পঠিত চিহ্নিত করুন';
+
+  @override
+  String get notificationPreferencesTitle => 'বিজ্ঞপ্তি পছন্দসমূহ';
+
+  @override
+  String get pushNotificationsLabel => 'পুশ বিজ্ঞপ্তি';
+
+  @override
+  String get inAppNotificationsLabel => 'অ্যাপের ভেতরের বিজ্ঞপ্তি';
+
+  @override
+  String get pushPermissionDeniedTitle => 'পুশ বিজ্ঞপ্তি বন্ধ আছে';
+
+  @override
+  String get pushPermissionDeniedBody =>
+      'তাৎক্ষণিক সতর্কতা পেতে ডিভাইস সেটিংস থেকে বিজ্ঞপ্তি চালু করুন। অ্যাপের ভেতরের বিজ্ঞপ্তি এখানে দেখা যাবে।';
+
+  @override
+  String get pushNotConfiguredBody =>
+      'এই বিল্ডে পুশ সেবা কনফিগার করা নেই। অ্যাপের ভেতরের বিজ্ঞপ্তি সক্রিয় থাকবে।';
+
+  @override
+  String get categoryNotice => 'নোটিশ';
+
+  @override
+  String get categoryAssignment => 'অ্যাসাইনমেন্ট';
+
+  @override
+  String get categoryAttendance => 'উপস্থিতি';
+
+  @override
+  String get categoryResult => 'ফলাফল';
+
+  @override
+  String get categoryRoutine => 'ক্লাস রুটিন';
+
+  @override
+  String get categoryVerification => 'অ্যাকাউন্ট যাচাইকরণ';
+
+  @override
+  String get categorySystem => 'সিস্টেম';
+
+  @override
+  String get preferencesSavedMessage => 'বিজ্ঞপ্তি পছন্দসমূহ সংরক্ষিত হয়েছে।';
 }

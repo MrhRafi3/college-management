@@ -115,6 +115,39 @@ enum ExamStatus {
   ARCHIVED
 }
 
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+enum NotificationCategory {
+  NOTICE
+  ASSIGNMENT
+  ATTENDANCE
+  RESULT
+  ROUTINE
+  VERIFICATION
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+  EMAIL
+  SMS
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  PERMANENT_FAILURE
+  SKIPPED_PREFERENCE
+  SKIPPED_NO_DEVICE
+}
+
 model SystemMetadata {
   id        String   @id @default(uuid()) @db.Uuid
   key       String   @unique @db.VarChar(120)
@@ -353,8 +386,11 @@ model User {
   auditLogs            AuditLog[]            @relation("AuditActor")
   uploadedMaterials    StudyMaterial[]       @relation("MaterialUploader")
   createdNotices       Notice[]              @relation("NoticeCreator")
-  gradedSubmissions    AssignmentSubmission[] @relation("SubmissionGrader")
-  enteredExamMarks     ExamMark[]            @relation("ExamMarkEntryActor")
+  gradedSubmissions       AssignmentSubmission[]   @relation("SubmissionGrader")
+  enteredExamMarks        ExamMark[]               @relation("ExamMarkEntryActor")
+  deviceTokens            DeviceToken[]
+  notificationPreferences NotificationPreference[]
+  notifications           Notification[]
 
   @@index([accountStatus, isActive])
   @@map("users")
@@ -928,4 +964,85 @@ model ExamMark {
   @@unique([examComponentId, studentProfileId])
   @@index([examId, studentProfileId])
   @@map("exam_marks")
+}
+
+// ---------------------------------------------------------------------------
+// Phase B: Notifications & Messaging
+// ---------------------------------------------------------------------------
+
+model DeviceToken {
+  id               String                 @id @default(uuid()) @db.Uuid
+  userId           String                 @db.Uuid
+  platform         DevicePlatform
+  token            String                 @unique @db.VarChar(512)
+  deviceLabel      String?                @db.VarChar(120)
+  isActive         Boolean                @default(true)
+  lastSeenAtUtc    DateTime               @default(now()) @db.Timestamptz(3)
+  invalidatedAtUtc DateTime?              @db.Timestamptz(3)
+  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @db.Timestamptz(3)
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries       NotificationDelivery[]
+
+  @@index([userId, isActive])
+  @@map("device_tokens")
+}
+
+model NotificationPreference {
+  id           String               @id @default(uuid()) @db.Uuid
+  userId       String               @db.Uuid
+  category     NotificationCategory
+  inAppEnabled Boolean              @default(true)
+  pushEnabled  Boolean              @default(true)
+  emailEnabled Boolean              @default(false)
+  smsEnabled   Boolean              @default(false)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@map("notification_preferences")
+}
+
+model Notification {
+  id              String                 @id @default(uuid()) @db.Uuid
+  recipientUserId String                 @db.Uuid
+  category        NotificationCategory
+  type            String                 @db.VarChar(64)
+  title           String                 @db.VarChar(180)
+  body            String                 @db.VarChar(500)
+  deepLinkRoute   String?                @db.VarChar(255)
+  metadata        Json?
+  idempotencyKey  String?                @db.VarChar(160)
+  readAtUtc       DateTime?              @db.Timestamptz(3)
+  createdAt       DateTime               @default(now()) @db.Timestamptz(3)
+  recipient       User                   @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  deliveries      NotificationDelivery[]
+
+  @@unique([recipientUserId, idempotencyKey])
+  @@index([recipientUserId, createdAt])
+  @@index([recipientUserId, readAtUtc])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id                String                     @id @default(uuid()) @db.Uuid
+  notificationId    String                     @db.Uuid
+  channel           NotificationChannel
+  deviceTokenId     String?                    @db.Uuid
+  status            NotificationDeliveryStatus @default(PENDING)
+  attemptCount      Int                        @default(0)
+  maxAttempts       Int                        @default(3)
+  nextAttemptAtUtc  DateTime?                  @db.Timestamptz(3)
+  lastError         String?                    @db.VarChar(500)
+  providerMessageId String?                    @db.VarChar(255)
+  sentAtUtc         DateTime?                  @db.Timestamptz(3)
+  createdAt         DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                   @updatedAt @db.Timestamptz(3)
+  notification      Notification               @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deviceToken       DeviceToken?               @relation(fields: [deviceTokenId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAtUtc])
+  @@index([notificationId])
+  @@map("notification_deliveries")
 }

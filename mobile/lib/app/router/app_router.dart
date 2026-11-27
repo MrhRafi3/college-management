@@ -13,6 +13,8 @@ import '../../features/authentication/presentation/teacher_pending_screen.dart';
 import '../../features/authentication/presentation/verification_status_screen.dart';
 import '../../features/dashboard/presentation/student_home_screen.dart';
 import '../../features/notices/presentation/notices_screen.dart';
+import '../../features/notifications/presentation/notification_preferences_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/resources/presentation/study_materials_screen.dart';
 import '../../features/results/presentation/student_exam_schedule_screen.dart';
@@ -151,6 +153,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'teachers',
                     builder: (context, state) => const TeacherDirectoryScreen(),
                   ),
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) =>
+                        const NotificationsScreen(isTeacher: false),
+                    routes: [
+                      GoRoute(
+                        path: 'preferences',
+                        builder: (context, state) =>
+                            const NotificationPreferencesScreen(),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -239,6 +253,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'assignments',
                     builder: (context, state) =>
                         const TeacherAssignmentsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) =>
+                        const NotificationsScreen(isTeacher: true),
+                    routes: [
+                      GoRoute(
+                        path: 'preferences',
+                        builder: (context, state) =>
+                            const NotificationPreferencesScreen(),
+                      ),
+                    ],
                   ),
                 ],
               ),

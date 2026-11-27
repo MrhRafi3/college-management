@@ -6,7 +6,13 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import { AccountStatus, ExamStatus, Prisma } from '../generated/prisma/client.js';
+import {
+  AccountStatus,
+  ExamStatus,
+  NotificationCategory,
+  Prisma,
+} from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PERMISSIONS, SYSTEM_ROLES } from '../prisma/baseline-seed.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -35,6 +41,7 @@ export class ResultsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async createGradingScale(actorUserId: string, dto: CreateGradingScaleDto) {
@@ -176,7 +183,7 @@ export class ResultsService {
   }
 
   async setExamStatus(actorUserId: string, examId: string, nextStatus: ExamStatus) {
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.exam.findUnique({
         where: { id: examId },
         include: { components: true },
@@ -188,7 +195,7 @@ export class ResultsService {
       }
 
       const now = new Date();
-      const updated = await tx.exam.update({
+      const row = await tx.exam.update({
         where: { id: examId },
         data: {
           status: nextStatus,
@@ -208,7 +215,37 @@ export class ResultsService {
         tx,
       );
 
-      return updated;
+      return row;
+    });
+
+    if (nextStatus === ExamStatus.PUBLISHED) {
+      void this.notifyExamPublished(updated.id, updated.sectionId, updated.title).catch(
+        () => undefined,
+      );
+    }
+
+    return updated;
+  }
+
+  private async notifyExamPublished(examId: string, sectionId: string, title: string) {
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: {
+        sectionId,
+        isActive: true,
+        studentProfile: { user: { accountStatus: AccountStatus.VERIFIED, isActive: true } },
+      },
+      select: { studentProfile: { select: { userId: true } } },
+    });
+
+    await this.notificationsService.dispatchToUsers({
+      recipientUserIds: enrollments.map((e) => e.studentProfile.userId),
+      category: NotificationCategory.RESULT,
+      type: 'EXAM_RESULT_PUBLISHED',
+      title: 'Exam Results Published',
+      body: `Results for "${title}" are now available.`,
+      deepLinkRoute: '/student/results',
+      metadata: { examId },
+      idempotencyKeyPrefix: `exam:published:${examId}`,
     });
   }
 
