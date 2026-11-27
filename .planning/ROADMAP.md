@@ -24,7 +24,7 @@ SAIC CAMPUS delivers a unified digital campus platform for SAIC Institute of Man
 - [~] **Phase 7: Study Resources and Results** - Study resource library, exam definitions, configurable Diploma/BSc grading rules, and result publication implemented; **Gaps in Phase A:** Mobile study material download launch (A3) and Exam room/venue + Student Exam Schedule screen (A5)
 - [x] **Phase A: V1 Core Feature Completion & Gap Closure** - Bounded execution closing A1–A9 across Backend, Admin Web, and Mobile *(Verified 2026-11-27)*
 - [x] **Phase B: Notifications & Messaging** - Notification schema, device token lifecycle, FCM/APNs HTTP v1 provider, bounded retry outbox, preferences, mobile notification center & deep linking *(Verified 2026-11-27; live FCM/APNs/Email/SMS credentials deferred)*
-- [ ] **Phase 8 / Phase C: Performance, Security and Testing** - Future: Phase C hardening (except A7 Drift offline cache fallback completed in Phase A)
+- [x] **Phase 8 / Phase C: Performance, Security and Testing** - Verified 2026-11-27 (C1–C5; physical-device profile-mode & interactive login remain manual pending)
 - [ ] **Phase 9 / Phase D: Pilot and Production Release** - Future: Staging rollout, staff training, monitoring/alerts, and human-gated production release
 
 ## Phase A Details (Active)
@@ -56,5 +56,5 @@ SAIC CAMPUS delivers a unified digital campus platform for SAIC Institute of Man
 | 7. Study Resources and Results | Partial | Phase A gaps: A3, A5 | `8795cdc` |
 | **Phase A. V1 Core Feature Completion** | **9/9** | **Complete** | **2026-11-27** |
 | **Phase B. Notifications & Messaging** | **6/6** | **Complete** | **2026-11-27** |
-| 8. Performance, Security & Testing (Phase C) | Partial | Phase A: A7; Remaining: Phase C | - |
+| 8. Performance, Security & Testing (Phase C) | Complete | Phase A: A7; Phase C: C1–C5 | 2026-11-27 |
 | 9. Pilot and Production Release (Phase D) | 0/TBD | Not started (Future Phase D) | - |
