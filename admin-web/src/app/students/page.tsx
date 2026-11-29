@@ -36,6 +36,7 @@ export default function StudentsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [data, setData] = useState<AdminStudentsResponse | null>(null);
   const [overview, setOverview] = useState<AcademicOverviewPayload | null>(null);
@@ -145,6 +146,7 @@ export default function StudentsPage() {
         setData(res.data);
         setErrorMessage(null);
       } else {
+        setData(null);
         setErrorMessage(res.error.message);
       }
       setLoading(false);
@@ -153,7 +155,22 @@ export default function StudentsPage() {
     return () => {
       active = false;
     };
-  }, [appliedSearch, statusFilter, departmentFilter, page]);
+  }, [appliedSearch, statusFilter, departmentFilter, page, reloadKey]);
+
+  const hasFilters = Boolean(searchInput || appliedSearch || statusFilter || departmentFilter);
+
+  function clearFilters() {
+    const shouldReload = Boolean(appliedSearch || statusFilter || departmentFilter || page > 1);
+    if (shouldReload) {
+      setLoading(true);
+      setErrorMessage(null);
+    }
+    setSearchInput('');
+    setAppliedSearch('');
+    setStatusFilter('');
+    setDepartmentFilter('');
+    setPage(1);
+  }
 
   return (
     <AdminShell>
@@ -193,9 +210,12 @@ export default function StudentsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const nextSearch = searchInput.trim();
+            if (nextSearch === appliedSearch && page === 1) return;
             setLoading(true);
+            setErrorMessage(null);
             setPage(1);
-            setAppliedSearch(searchInput);
+            setAppliedSearch(nextSearch);
           }}
         >
           <SearchFilterBar
@@ -208,6 +228,7 @@ export default function StudentsPage() {
               value={statusFilter}
               onChange={(e) => {
                 setLoading(true);
+                setErrorMessage(null);
                 setPage(1);
                 setStatusFilter(e.target.value);
               }}
@@ -225,6 +246,7 @@ export default function StudentsPage() {
               value={departmentFilter}
               onChange={(e) => {
                 setLoading(true);
+                setErrorMessage(null);
                 setPage(1);
                 setDepartmentFilter(e.target.value);
               }}
@@ -244,13 +266,25 @@ export default function StudentsPage() {
             >
               Search
             </button>
+            {(hasFilters || page > 1) && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Clear filters
+              </button>
+            )}
           </SearchFilterBar>
         </form>
 
         {errorMessage && <ErrorBanner message={errorMessage} />}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="overflow-hidden rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] lg:col-span-8">
+          <section
+            aria-busy={loading}
+            className="overflow-hidden rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] lg:col-span-8"
+          >
             <div className="border-b border-[var(--saic-border)] px-5 py-3.5">
               <h2 className="text-sm font-semibold text-slate-900">
                 Students ({data?.pagination.total ?? 0})
@@ -259,6 +293,21 @@ export default function StudentsPage() {
 
             {loading ? (
               <LoadingSkeleton rows={5} />
+            ) : errorMessage ? (
+              <div className="p-5 text-sm text-slate-600">
+                <p>Student records could not be loaded.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setErrorMessage(null);
+                    setReloadKey((key) => key + 1);
+                  }}
+                  className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Try again
+                </button>
+              </div>
             ) : !data || data.items.length === 0 ? (
               <div className="p-5">
                 <EmptyState
@@ -323,7 +372,11 @@ export default function StudentsPage() {
                   page={data.pagination.page}
                   totalPages={data.pagination.totalPages}
                   total={data.pagination.total}
-                  onPageChange={setPage}
+                  onPageChange={(nextPage) => {
+                    setLoading(true);
+                    setErrorMessage(null);
+                    setPage(nextPage);
+                  }}
                 />
               </>
             )}

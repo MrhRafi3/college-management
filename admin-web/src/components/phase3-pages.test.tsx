@@ -229,7 +229,9 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
     expect(screen.getByText('Published')).toBeInTheDocument();
   });
 
-  it('StudentsPage loads paginated directory, supports profile inspection, and displays 403 errors cleanly', async () => {
+  it('StudentsPage filters and retries failed loads before profile inspection', async () => {
+    const studentRequests: string[] = [];
+    let failFilteredRequestOnce = true;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url =
         typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -266,6 +268,17 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
         );
       }
       if (url.startsWith('/api/proxy/admin/students')) {
+        studentRequests.push(url);
+        if (url.includes('search=error') && failFilteredRequestOnce) {
+          failFilteredRequestOnce = false;
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: { code: 'HTTP_500', message: 'Temporary student service error' },
+            }),
+            { status: 500 },
+          );
+        }
         return new Response(
           JSON.stringify({
             success: true,
@@ -313,6 +326,30 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
     await waitFor(() => {
       expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
     });
+
+    const search = screen.getByRole('searchbox', {
+      name: 'Search by full name, email, or Student ID...',
+    });
+    fireEvent.change(search, { target: { value: 'Tariq' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(studentRequests.at(-1)).toContain('search=Tariq'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() =>
+      expect(studentRequests.at(-1)).toBe('/api/proxy/admin/students?page=1&limit=20'),
+    );
+
+    const requestCountAfterClear = studentRequests.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(studentRequests).toHaveLength(requestCountAfterClear);
+    expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'error' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Student records could not be loaded.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Tariqul Islam')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(studentRequests.at(-1)).toContain('page=1&limit=20'));
 
     fireEvent.click(screen.getByRole('button', { name: 'View Profile' }));
     expect(screen.getByText('Diploma Engineering')).toBeInTheDocument();
