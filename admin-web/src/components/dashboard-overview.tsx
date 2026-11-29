@@ -130,7 +130,7 @@ export function DashboardOverview() {
       : '—';
 
   return (
-    <div className="space-y-6">
+    <div className="saic-dashboard-enter space-y-6">
       {state.errorMessage && <ErrorBanner message={state.errorMessage} />}
 
       {/* Summary KPI Cards backed strictly by real API responses */}

@@ -8,6 +8,7 @@ import '../../../core/network/dto/auth_dtos.dart';
 import '../../../core/permissions/app_role.dart';
 import '../../../core/widgets/saic_app_bar.dart';
 import '../../../core/widgets/saic_cards.dart';
+import '../../../core/widgets/saic_entrance.dart';
 import '../../../core/widgets/saic_states.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../academic_modules/data/academic_modules_repository.dart';
@@ -78,40 +79,42 @@ class TeacherHomeScreen extends ConsumerWidget {
               vertical: SaicSpacing.md,
             ),
             children: [
-              SaicSurfaceCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _greeting(l10n),
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      authState.user?.fullName ?? '',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: SaicSpacing.sm),
-                    assignmentsAsync.when(
-                      data: (data) => Wrap(
-                        spacing: SaicSpacing.xs,
-                        runSpacing: SaicSpacing.xs,
-                        children: [
-                          if (data.designation.isNotEmpty)
-                            SaicStatusChip(
-                              label: data.designation,
-                              tone: SaicTone.info,
-                            ),
-                          if (data.departmentName.isNotEmpty)
-                            SaicStatusChip(label: data.departmentName),
-                        ],
+              SaicEntrance(
+                child: SaicSurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _greeting(l10n),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
-                      loading: () => const LinearProgressIndicator(),
-                      error: (err, st) => const SizedBox.shrink(),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        authState.user?.fullName ?? '',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: SaicSpacing.sm),
+                      assignmentsAsync.when(
+                        data: (data) => Wrap(
+                          spacing: SaicSpacing.xs,
+                          runSpacing: SaicSpacing.xs,
+                          children: [
+                            if (data.designation.isNotEmpty)
+                              SaicStatusChip(
+                                label: data.designation,
+                                tone: SaicTone.info,
+                              ),
+                            if (data.departmentName.isNotEmpty)
+                              SaicStatusChip(label: data.departmentName),
+                          ],
+                        ),
+                        loading: () => const LinearProgressIndicator(),
+                        error: (err, st) => const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: SaicSpacing.md),

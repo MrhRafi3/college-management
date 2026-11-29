@@ -6,6 +6,7 @@ import '../../../app/theme/saic_tokens.dart';
 import '../../../core/network/dto/auth_dtos.dart';
 import '../../../core/widgets/saic_app_bar.dart';
 import '../../../core/widgets/saic_cards.dart';
+import '../../../core/widgets/saic_entrance.dart';
 import '../../../core/widgets/saic_states.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../assignments/presentation/student_assignments_screen.dart';
@@ -99,82 +100,91 @@ class StudentHomeScreen extends ConsumerWidget {
               vertical: SaicSpacing.md,
             ),
             children: [
-              SaicSurfaceCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _greeting(l10n),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                authState.user?.fullName ?? '',
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: SaicSpacing.xs),
-                        SaicStatusChip(
-                          label: l10n.verifiedBadge,
-                          tone: SaicTone.success,
-                          icon: Icons.verified_outlined,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: SaicSpacing.md),
-                    overviewAsync.when(
-                      data: (overview) => Column(
+              SaicEntrance(
+                child: SaicSurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: SaicSpacing.xs,
-                            runSpacing: SaicSpacing.xs,
-                            children: [
-                              SaicStatusChip(
-                                label:
-                                    '${l10n.studentIdLabel}: ${overview.studentIdNumber}',
-                                tone: SaicTone.info,
-                              ),
-                              if (overview.termName.isNotEmpty)
-                                SaicStatusChip(label: overview.termName),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _greeting(l10n),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  authState.user?.fullName ?? '',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: SaicSpacing.sm),
-                          Text(
-                            overview.programName,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${overview.departmentName} • ${overview.batchName} (${overview.sectionName})',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          const SizedBox(width: SaicSpacing.xs),
+                          SaicStatusChip(
+                            label: l10n.verifiedBadge,
+                            tone: SaicTone.success,
+                            icon: Icons.verified_outlined,
                           ),
                         ],
                       ),
-                      loading: () => const Padding(
-                        padding: EdgeInsets.symmetric(vertical: SaicSpacing.xs),
-                        child: LinearProgressIndicator(),
+                      const SizedBox(height: SaicSpacing.md),
+                      overviewAsync.when(
+                        data: (overview) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: SaicSpacing.xs,
+                              runSpacing: SaicSpacing.xs,
+                              children: [
+                                SaicStatusChip(
+                                  label:
+                                      '${l10n.studentIdLabel}: ${overview.studentIdNumber}',
+                                  tone: SaicTone.info,
+                                ),
+                                if (overview.termName.isNotEmpty)
+                                  SaicStatusChip(label: overview.termName),
+                              ],
+                            ),
+                            const SizedBox(height: SaicSpacing.sm),
+                            Text(
+                              overview.programName,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${overview.departmentName} • ${overview.batchName} (${overview.sectionName})',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                        loading: () => const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: SaicSpacing.xs,
+                          ),
+                          child: LinearProgressIndicator(),
+                        ),
+                        error: (err, _) => SaicErrorState(
+                          message: err.toString(),
+                          retryLabel: l10n.retryButton,
+                          onRetry: () =>
+                              ref.invalidate(studentOverviewProvider),
+                        ),
                       ),
-                      error: (err, _) => SaicErrorState(
-                        message: err.toString(),
-                        retryLabel: l10n.retryButton,
-                        onRetry: () => ref.invalidate(studentOverviewProvider),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: SaicSpacing.md),

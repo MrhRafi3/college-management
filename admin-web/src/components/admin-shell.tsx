@@ -245,7 +245,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         <aside
           aria-label="Primary sidebar"
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--saic-border)] bg-[#fbf8ed]/90 shadow-[8px_0_30px_rgba(71,60,51,.04)] backdrop-blur-xl transition-transform duration-150 lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--saic-border)] bg-[#fbf8ed]/90 shadow-[8px_0_30px_rgba(71,60,51,.04)] backdrop-blur-xl transition-transform duration-200 ease-out lg:static lg:translate-x-0 ${
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -373,7 +373,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </header>
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+          <main className="flex-1 p-4 sm:p-6 lg:p-8">
+            <div key={pathname} className="saic-page-enter">
+              {children}
+            </div>
+          </main>
         </div>
       </div>
     </AdminSessionContext.Provider>

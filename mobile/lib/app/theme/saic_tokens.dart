@@ -20,6 +20,13 @@ abstract final class SaicRadius {
   static const double pill = 999;
 }
 
+/// Short, purposeful timings used by the mobile motion system.
+abstract final class SaicMotion {
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration standard = Duration(milliseconds: 220);
+  static const Duration entrance = Duration(milliseconds: 320);
+}
+
 /// SAIC visual identity colors, kept here so every mobile module shares one palette.
 abstract final class SaicPalette {
   static const sage = Color(0xFF8D9F5E);
