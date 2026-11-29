@@ -407,14 +407,12 @@ describe('Phase 4–6 Admin Web Pages', () => {
     });
 
     render(<StudentsPage />);
+    expect(await screen.findAllByText('Amina Rahman')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'View profile' }));
     await waitFor(() => {
-      expect(screen.getByText('Amina Rahman')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save enrollment' })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'View Profile' }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Update Enrollment' })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Update Enrollment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save enrollment' }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/proxy/admin/students/prof-1/enrollment',

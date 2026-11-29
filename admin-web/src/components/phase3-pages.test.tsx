@@ -247,7 +247,9 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
             success: true,
             data: {
               institution: null,
-              programs: [],
+              programs: [
+                { id: 'p1', code: 'DIPL', name: 'Diploma', degreeLevel: 'DIPLOMA', isActive: true },
+              ],
               departments: [
                 {
                   id: 'd1',
@@ -324,12 +326,10 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
 
     render(<StudentsPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
-    });
+    expect(await screen.findAllByText('Tariqul Islam')).toHaveLength(2);
 
     const search = screen.getByRole('searchbox', {
-      name: 'Search by full name, email, or Student ID...',
+      name: 'Search students',
     });
     fireEvent.change(search, { target: { value: 'Tariq' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -339,20 +339,31 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
       expect(studentRequests.at(-1)).toBe('/api/proxy/admin/students?page=1&limit=20'),
     );
 
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by program' }), {
+      target: { value: 'p1' },
+    });
+    await waitFor(() => expect(studentRequests.at(-1)).toContain('programId=p1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() =>
+      expect(studentRequests.at(-1)).toBe('/api/proxy/admin/students?page=1&limit=20'),
+    );
+
     const requestCountAfterClear = studentRequests.length;
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(studentRequests).toHaveLength(requestCountAfterClear);
-    expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
+    expect(screen.getAllByText('Tariqul Islam')).toHaveLength(2);
 
     fireEvent.change(search, { target: { value: 'error' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    expect(await screen.findByText('Student records could not be loaded.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Student records are temporarily unavailable'),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Tariqul Islam')).toBeInTheDocument();
+    expect(await screen.findAllByText('Tariqul Islam')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(studentRequests.at(-1)).toContain('page=1&limit=20'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'View Profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View profile' }));
     expect(screen.getByText('Diploma Engineering')).toBeInTheDocument();
   });
 
