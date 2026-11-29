@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import HomePage from '../app/page';
+import DashboardPage from '../app/dashboard/page';
 import RoutinePage from '../app/routine/page';
 import StudentsPage from '../app/students/page';
 import VerificationsPage from '../app/verifications/page';
@@ -196,7 +196,7 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
       return new Response(JSON.stringify({ success: false }), { status: 404 });
     });
 
-    render(<HomePage />);
+    render(<DashboardPage />);
 
     await waitFor(() => {
       expect(screen.getByText('42')).toBeInTheDocument();

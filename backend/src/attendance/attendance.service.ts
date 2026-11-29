@@ -179,6 +179,28 @@ export class AttendanceService {
         throw new ForbiddenException('Missing attendance.manage permission');
       }
 
+      const uniqueIds = [...new Set(dto.records.map((record) => record.studentProfileId))];
+      if (uniqueIds.length !== dto.records.length) {
+        throw new BadRequestException('Duplicate studentProfileId in attendance records');
+      }
+
+      const validEnrollments = await tx.studentEnrollment.findMany({
+        where: {
+          sectionId: session.sectionId,
+          isActive: true,
+          studentProfileId: { in: uniqueIds },
+          studentProfile: {
+            user: { accountStatus: AccountStatus.VERIFIED, isActive: true },
+          },
+        },
+        select: { studentProfileId: true },
+      });
+      if (validEnrollments.length !== uniqueIds.length) {
+        throw new BadRequestException(
+          'One or more students are not actively enrolled and verified in this section',
+        );
+      }
+
       const now = new Date();
       for (const rec of dto.records) {
         await tx.attendanceRecord.upsert({

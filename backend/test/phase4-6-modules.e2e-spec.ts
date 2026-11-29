@@ -385,6 +385,36 @@ describe('Phase 4–6 Core Academic Modules E2E', () => {
       })
       .expect(403);
 
+    // A teacher assigned to this session must not correct attendance for a
+    // student whose active enrollment belongs to a different section.
+    await prisma.studentEnrollment.updateMany({
+      where: { studentProfileId, termId },
+      data: { sectionId: section2Id },
+    });
+    await prisma.studentProfile.update({
+      where: { id: studentProfileId },
+      data: { sectionId: section2Id },
+    });
+    try {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/attendance/sessions/${sessionId}/correct`)
+        .set('Authorization', `Bearer ${teacher1Token}`)
+        .send({
+          reason: 'Attempted cross-section correction',
+          records: [{ studentProfileId, status: 'PRESENT' }],
+        })
+        .expect(400);
+    } finally {
+      await prisma.studentEnrollment.updateMany({
+        where: { studentProfileId, termId },
+        data: { sectionId: section1Id },
+      });
+      await prisma.studentProfile.update({
+        where: { id: studentProfileId },
+        data: { sectionId: section1Id },
+      });
+    }
+
     // Admin audited correction -> PRESENT
     await request(app.getHttpServer())
       .patch(`/api/v1/attendance/sessions/${sessionId}/correct`)
@@ -848,5 +878,11 @@ describe('Phase 4–6 Core Academic Modules E2E', () => {
       .send({ currentPassword: 'Pass1234!Test', newPassword: 'StudentPass456!' })
       .expect(200);
     expect(passRes.body.data.passwordChanged).toBe(true);
+
+    // Password changes invalidate both existing access tokens and refresh sessions.
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(401);
   });
 });

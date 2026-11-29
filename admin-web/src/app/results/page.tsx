@@ -421,7 +421,9 @@ export default function ResultsPage() {
                               {ex.subject.code} • {ex.section.name} • {ex.term.name}
                               {ex.venue ? ` • ${ex.venue}` : ''}
                               {ex.examDateUtc
-                                ? ` • ${new Date(ex.examDateUtc).toLocaleDateString()}`
+                                ? ` • ${new Date(ex.examDateUtc).toLocaleDateString(undefined, {
+                                    timeZone: 'Asia/Dhaka',
+                                  })}`
                                 : ''}
                             </p>
                           </div>

@@ -13,6 +13,8 @@ Thumbs.db
 *.key
 *.p12
 *.jks
+*.zip
+*.md
 google-services.json
 GoogleService-Info.plist
 

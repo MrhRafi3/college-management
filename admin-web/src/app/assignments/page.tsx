@@ -93,7 +93,9 @@ export default function AssignmentsPage() {
                         </p>
                         <p className="text-slate-600">
                           Teacher: {a.teacherProfile.user.fullName} • Max Marks: {a.maxMarks} • Due:{' '}
-                          {new Date(a.dueAtUtc).toLocaleString()}
+                          {new Date(a.dueAtUtc).toLocaleString(undefined, {
+                            timeZone: 'Asia/Dhaka',
+                          })}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
