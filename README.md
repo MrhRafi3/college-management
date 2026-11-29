@@ -84,6 +84,8 @@ flutter run --dart-define=API_BASE_URL=https://your-api-host/api/v1
 
 ## Verification & Testing
 
+For cPanel CloudLinux Node.js Selector deployment, see [docs/CLOUDLINUX_NODEJS_SETUP.md](docs/CLOUDLINUX_NODEJS_SETUP.md).
+
 Run checks from the repository root:
 
 ```bash
