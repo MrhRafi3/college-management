@@ -1,6 +1,6 @@
 # SAIC CAMPUS UI Module Inventory
 
-**Baseline:** `5d0ee7ac1e8799876c5e464123c9f76227244796` (`main` and `origin/main` at start of this increment).
+**Baseline:** `89e54c6186c7012bd26ef4a8b6ef1d9759f66155` (`main` and `origin/main` at start of this increment).
 This inventory is based on route, component, provider, and test inspection. A desktop login screenshot
 was inspected; protected student pages redirect to sign-in. Student, teacher, and attendance page
 screenshots at desktop, tablet, and mobile widths have not yet been completed; see the final column.
@@ -9,7 +9,7 @@ screenshots at desktop, tablet, and mobile widths have not yet been completed; s
 | --- | --- | --- | --- | --- |
 | Admin overview, shell, route search | Strong foundation: live KPIs, audit events, API notices, keyboard route search | KPI refresh action; broader focus and empty-state QA | Main content is fluid; no screenshot check at desktop/tablet/mobile | P2 |
 | Admin students | Good functional baseline: live search/status/department filters, pagination, profile and enrollment editing | Clear filters, page-change loading, and failed-load retry implemented | Wide table scrolls; detail panel stacks below table on narrow screens; visual fit NOT VERIFIED | P1 |
-| Admin teachers | Good: provision/invite, offering and permission assignment, local search | Provision/save duplicate-submit feedback and teacher-list retry implemented; labels for several controls remain | Dense permission/offering lists; 3-column form collapses; narrow layout NOT VERIFIED | P1 |
+| Admin teachers | Premium directory cards with API-derived overview, real search/department/status/sort filters, expandable profile details, and focused provisioning/access dialogs | Create, copy invite token, refresh, filter, details, and access updates use existing API-backed actions | Responsive card and dialog layouts implemented; authenticated desktop/tablet/mobile visual check remains NOT VERIFIED | P1 |
 | Admin attendance | Good: summaries, department filter, correction form and confirmation | Failed session-list retry implemented; search and pagination are not exposed by the current API-backed screen | Record table needs horizontal scrolling; correction form needs narrow-width QA | P2 |
 | Admin academics | Functional: program/session/term/batch/section/subject/offering creation | Form grouping, per-form validation feedback and empty/error retry | Many forms and selects; vertical length and narrow control widths NOT VERIFIED | P2 |
 | Admin exams and results | Functional: grading scales, exams, components, detail and confirmation flows | Search/sort/paging for exam records; loading feedback for detail requests | Dense forms/detail panel need tablet and phone QA | P2 |
