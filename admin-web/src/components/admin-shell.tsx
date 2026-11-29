@@ -14,6 +14,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Search,
   Settings,
   UserCircle2,
   Users,
@@ -21,7 +22,15 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { proxyFetch, type AuthMePayload } from '@/lib/proxy-client';
 
 interface NavItem {
@@ -172,6 +181,38 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [sessionChecked, setSessionChecked] = useState<boolean>(false);
   const [user, setUser] = useState<AuthMePayload['user'] | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const [activeCommandIndex, setActiveCommandIndex] = useState(0);
+  const commandInputRef = useRef<HTMLInputElement>(null);
+  const commandTriggerRef = useRef<HTMLButtonElement>(null);
+  const commandWasOpenRef = useRef(false);
+
+  useEffect(() => {
+    function handleGlobalKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandQuery('');
+        setActiveCommandIndex(0);
+        setCommandOpen(true);
+      } else if (event.key === 'Escape') {
+        setCommandOpen(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (commandOpen) {
+      commandInputRef.current?.focus();
+      commandWasOpenRef.current = true;
+    } else if (commandWasOpenRef.current) {
+      commandTriggerRef.current?.focus();
+      commandWasOpenRef.current = false;
+    }
+  }, [commandOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,6 +260,45 @@ export function AdminShell({ children }: { children: ReactNode }) {
     { id: 'operations', title: 'Academic Operations' },
     { id: 'admin', title: 'System' },
   ];
+  const commandItems = NAV_ITEMS.filter(
+    (item) => !item.requiredPermission || hasPermission(item.requiredPermission),
+  ).filter((item) => item.label.toLowerCase().includes(commandQuery.trim().toLowerCase()));
+
+  function selectCommand(index: number) {
+    const item = commandItems[index];
+    if (!item) return;
+    setCommandOpen(false);
+    router.push(item.href);
+  }
+
+  function handleCommandKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown' && commandItems.length > 0) {
+      event.preventDefault();
+      setActiveCommandIndex((index) => (index + 1) % commandItems.length);
+    } else if (event.key === 'ArrowUp' && commandItems.length > 0) {
+      event.preventDefault();
+      setActiveCommandIndex((index) => (index - 1 + commandItems.length) % commandItems.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      selectCommand(activeCommandIndex);
+    }
+  }
+
+  function handleCommandDialogKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Tab') return;
+    const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
+      'input:not(:disabled), button:not(:disabled)',
+    );
+    const first = focusable.item(0);
+    const last = focusable.item(focusable.length - 1);
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   return (
     <AdminSessionContext.Provider value={{ authenticated, sessionChecked, user, hasPermission }}>
@@ -321,6 +401,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                 SAIC Administration
               </span>
+              <button
+                ref={commandTriggerRef}
+                type="button"
+                onClick={() => {
+                  setCommandQuery('');
+                  setActiveCommandIndex(0);
+                  setCommandOpen(true);
+                }}
+                aria-haspopup="dialog"
+                aria-expanded={commandOpen}
+                aria-label="Search pages (Ctrl K)"
+                className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-[var(--saic-border-strong)] bg-white/75 text-xs text-slate-500 shadow-sm hover:border-[var(--saic-sage)] hover:text-slate-700 sm:h-auto sm:w-auto sm:px-3 sm:py-2"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Search pages</span>
+                <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[10px] text-slate-500 sm:inline">
+                  Ctrl K
+                </kbd>
+              </button>
             </div>
 
             {authenticated ? (
@@ -354,6 +453,81 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </Link>
             )}
           </header>
+
+          {commandOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/35 px-4 pt-[12vh] backdrop-blur-[2px]"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setCommandOpen(false);
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="command-title"
+                onKeyDown={handleCommandDialogKeyDown}
+                className="saic-page-enter w-full max-w-xl overflow-hidden rounded-2xl border border-white/70 bg-[#fffdf7] shadow-[0_24px_80px_rgba(35,30,24,.24)]"
+              >
+                <h2 id="command-title" className="sr-only">Search administration pages</h2>
+                <div className="flex items-center gap-3 border-b border-[var(--saic-border)] px-4">
+                  <Search className="h-5 w-5 shrink-0 text-[var(--saic-sage-dark)]" aria-hidden="true" />
+                  <input
+                    ref={commandInputRef}
+                    type="search"
+                    value={commandQuery}
+                    onChange={(event) => {
+                      setCommandQuery(event.target.value);
+                      setActiveCommandIndex(0);
+                    }}
+                    onKeyDown={handleCommandKeyDown}
+                    aria-label="Search pages"
+                    aria-controls="command-results"
+                    aria-activedescendant={
+                      commandItems[activeCommandIndex]
+                        ? `command-option-${commandItems[activeCommandIndex].href.slice(1).replaceAll('/', '-') || 'overview'}`
+                        : undefined
+                    }
+                    placeholder="Find a page…"
+                    className="h-14 min-w-0 flex-1 border-0 bg-transparent text-sm outline-none focus:border-0 focus:ring-0"
+                  />
+                  <kbd className="rounded border border-slate-200 px-1.5 py-1 text-[10px] text-slate-500">ESC</kbd>
+                </div>
+                <div
+                  id="command-results"
+                  role="listbox"
+                  aria-label="Pages"
+                  className="max-h-[min(60vh,26rem)] overflow-y-auto p-2"
+                >
+                  {commandItems.length === 0 ? (
+                    <p className="px-3 py-8 text-center text-sm text-slate-500">No pages match that search.</p>
+                  ) : (
+                    commandItems.map((item, index) => {
+                      const optionId = `command-option-${item.href.slice(1).replaceAll('/', '-') || 'overview'}`;
+                      return (
+                        <button
+                          key={item.href}
+                          id={optionId}
+                          type="button"
+                          role="option"
+                          aria-selected={index === activeCommandIndex}
+                          onMouseEnter={() => setActiveCommandIndex(index)}
+                          onClick={() => selectCommand(index)}
+                          className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm ${index === activeCommandIndex ? 'bg-[var(--saic-sage-soft)] text-[var(--saic-brown)]' : 'text-slate-700 hover:bg-slate-50'}`}
+                        >
+                          <span>{item.label}</span>
+                          <span className="text-xs text-slate-400">{item.href}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="flex items-center justify-between border-t border-[var(--saic-border)] px-4 py-2 text-[11px] text-slate-500">
+                  <span>Search available administration pages</span>
+                  <span>↑ ↓ navigate · Enter open</span>
+                </div>
+              </section>
+            </div>
+          )}
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8">
             <div key={pathname} className="saic-page-enter">

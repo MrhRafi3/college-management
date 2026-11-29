@@ -48,6 +48,30 @@ describe('Admin Web Phase 2 Portal & Shell UI', () => {
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('opens the keyboard route search and navigates to an existing page', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false }), { status: 401 }),
+    );
+
+    render(
+      <AdminShell>
+        <div>Shell body</div>
+      </AdminShell>,
+    );
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const search = screen.getByRole('searchbox', { name: 'Search pages' });
+    expect(search).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Search administration pages' })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'routine' } });
+    expect(screen.getByRole('option', { name: /Routine/ })).toBeInTheDocument();
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(pushMock).toHaveBeenCalledWith('/routine');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('HealthStatusCard parses single /api/health envelope and renders backend status', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
