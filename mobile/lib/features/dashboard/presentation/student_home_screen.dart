@@ -316,6 +316,9 @@ class StudentHomeScreen extends ConsumerWidget {
                               : '—',
                           subtitle:
                               '${att.attendedSessions}/${att.totalSessions}',
+                          progress: att.totalSessions > 0
+                              ? att.percentage / 100
+                              : null,
                           onTap: () => context.push('/student/attendance'),
                         );
                       },

@@ -146,6 +146,18 @@ class _Phase3TestAuthRepository implements AuthRepository {
 }
 
 class _EmptyAcademicModulesRepository implements AcademicModulesRepository {
+  const _EmptyAcademicModulesRepository({
+    this.attendanceSummary = const StudentAttendanceSummaryDto(
+      totalSessions: 0,
+      attendedSessions: 0,
+      percentage: 0,
+      subjects: <StudentSubjectAttendanceDto>[],
+      recentRecords: <Map<String, dynamic>>[],
+    ),
+  });
+
+  final StudentAttendanceSummaryDto attendanceSummary;
+
   @override
   Future<List<StudyMaterialDto>> fetchTeacherMaterials({
     String? subjectOfferingId,
@@ -182,13 +194,7 @@ class _EmptyAcademicModulesRepository implements AcademicModulesRepository {
 
   @override
   Future<StudentAttendanceSummaryDto> fetchStudentAttendance() async =>
-      const StudentAttendanceSummaryDto(
-        totalSessions: 0,
-        attendedSessions: 0,
-        percentage: 0,
-        subjects: <StudentSubjectAttendanceDto>[],
-        recentRecords: <Map<String, dynamic>>[],
-      );
+      attendanceSummary;
 
   @override
   Future<List<StudyMaterialDto>> fetchStudentMaterials({
@@ -215,15 +221,13 @@ class _EmptyAcademicModulesRepository implements AcademicModulesRepository {
 
   @override
   Future<CachedResourceResult<StudentAttendanceSummaryDto>>
-  fetchStudentAttendanceCached(String userId) async => CachedResourceResult(
-    data: await fetchStudentAttendance(),
-  );
+  fetchStudentAttendanceCached(String userId) async =>
+      CachedResourceResult(data: await fetchStudentAttendance());
 
   @override
   Future<CachedResourceResult<List<NoticeDto>>> fetchStudentNoticesCached(
     String userId,
-  ) async =>
-      const CachedResourceResult<List<NoticeDto>>(data: <NoticeDto>[]);
+  ) async => const CachedResourceResult<List<NoticeDto>>(data: <NoticeDto>[]);
 
   @override
   Future<Map<String, dynamic>> fetchNoticeDownload(String noticeId) async =>
@@ -334,6 +338,8 @@ Future<ProviderContainer> _bootAndLogin(
   WidgetTester tester,
   _Phase3TestAuthRepository repo, {
   Size viewportSize = const Size(390, 844),
+  AcademicModulesRepository modulesRepository =
+      const _EmptyAcademicModulesRepository(),
 }) async {
   tester.view.physicalSize = viewportSize;
   tester.view.devicePixelRatio = 1.0;
@@ -347,9 +353,7 @@ Future<ProviderContainer> _bootAndLogin(
     overrides: [
       appDatabaseProvider.overrideWithValue(memoryDb),
       authRepositoryProvider.overrideWithValue(repo),
-      academicModulesRepositoryProvider.overrideWithValue(
-        _EmptyAcademicModulesRepository(),
-      ),
+      academicModulesRepositoryProvider.overrideWithValue(modulesRepository),
     ],
   );
   addTearDown(container.dispose);
@@ -378,6 +382,15 @@ void main() {
       final container = await _bootAndLogin(
         tester,
         _Phase3TestAuthRepository(isTeacher: false, failOverviewOnce: true),
+        modulesRepository: const _EmptyAcademicModulesRepository(
+          attendanceSummary: StudentAttendanceSummaryDto(
+            totalSessions: 20,
+            attendedSessions: 17,
+            percentage: 85,
+            subjects: <StudentSubjectAttendanceDto>[],
+            recentRecords: <Map<String, dynamic>>[],
+          ),
+        ),
       );
 
       // Error state appears cleanly and Retry recovers real academic data
@@ -386,6 +399,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Diploma in Engineering'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('17/20'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('85%'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is LinearProgressIndicator && widget.value == 0.85,
+        ),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.textContaining('CST-101 — Computer Fundamentals'),
         200,

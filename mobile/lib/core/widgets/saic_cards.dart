@@ -120,6 +120,7 @@ class SaicMetricTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.subtitle,
+    this.progress,
     this.onTap,
   });
 
@@ -127,6 +128,9 @@ class SaicMetricTile extends StatelessWidget {
   final String label;
   final String value;
   final String? subtitle;
+
+  /// Optional normalized progress value from 0 to 1.
+  final double? progress;
   final VoidCallback? onTap;
 
   @override
@@ -170,6 +174,20 @@ class SaicMetricTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+          if (progress != null) ...[
+            const SizedBox(height: SaicSpacing.xs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SaicRadius.pill),
+              child: LinearProgressIndicator(
+                value: progress!.clamp(0.0, 1.0).toDouble(),
+                minHeight: 4,
+                backgroundColor: scheme.primaryContainer,
+                color: scheme.primary,
+                semanticsLabel: label,
+                semanticsValue: value,
+              ),
             ),
           ],
         ],
