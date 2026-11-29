@@ -22,7 +22,7 @@ In **Software → Setup Node.js App**, create an application with:
 - **Application mode:** Production.
 - **Application root:** `saic-campus` (relative to your cPanel home directory; use the uploaded repository root).
 - **Application URL:** the API hostname/path you intend to use, for example `api.example.com`.
-- **Application startup file:** `backend/dist/main.js`.
+- **Application startup file:** `backend/cloudlinux.cjs`.
 
 Save the application, then use the command shown in the Selector banner to enter its virtual environment. Run:
 
@@ -58,7 +58,7 @@ npm --workspace=backend exec -- prisma migrate deploy
 
 Run this with the production `DATABASE_URL` available in the shell environment. If the hosting account does not provide a suitable terminal, run the migration from a trusted deployment machine with the production `DATABASE_URL` instead. Do not run the development database setup/reset scripts against production.
 
-Return to the Selector page and press **Restart** (or **Start App**). The configured entry point is the compiled Nest API at `backend/dist/main.js`; the app reads CloudLinux's `PORT` environment variable automatically.
+Return to the Selector page and press **Restart** (or **Start App**). The startup file `backend/cloudlinux.cjs` is a CommonJS wrapper for Passenger; it imports the compiled ESM Nest API at `backend/dist/main.js` and calls its `bootstrap()` function. The API reads CloudLinux's `PORT` environment variable automatically. Passenger requires a CommonJS startup file for this project because the API is compiled as an ECMAScript module.
 
 ## Admin web application
 
