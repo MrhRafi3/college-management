@@ -125,9 +125,7 @@ describe('Admin Web Phase 2 Portal & Shell UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Session established via HTTP-only cookie proxy.',
-      );
+      expect(screen.getByRole('status')).toHaveTextContent('Signed in. Opening your workspace…');
     });
     expect(pushMock).toHaveBeenCalledWith('/verifications');
     expect(fetchMock).toHaveBeenCalledWith(
