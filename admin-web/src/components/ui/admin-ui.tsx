@@ -71,7 +71,9 @@ export function StatCard({
   icon?: ReactNode;
 }) {
   const inner = (
-    <div className={`flex h-full flex-col justify-between rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5 shadow-xs ${href ? 'transition-colors hover:border-slate-300' : ''}`}>
+    <div
+      className={`flex h-full flex-col justify-between rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5 shadow-xs ${href ? 'transition-colors hover:border-slate-300' : ''}`}
+    >
       <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600">
         <span>{label}</span>
         {icon}
@@ -178,7 +180,14 @@ export function PaginationControls({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--saic-border)] px-5 py-3 text-xs text-slate-600">
       <span aria-live="polite" aria-atomic="true">
-        {total === 0 ? 'No records' : <>Page <strong>{page}</strong> of <strong>{Math.max(1, totalPages)}</strong> ({total} total)</>}
+        {total === 0 ? (
+          'No records'
+        ) : (
+          <>
+            Page <strong>{page}</strong> of <strong>{Math.max(1, totalPages)}</strong> ({total}{' '}
+            total)
+          </>
+        )}
       </span>
       <nav aria-label="Pagination" className="flex items-center gap-2">
         <button
@@ -227,7 +236,8 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancelRef.current?.focus();
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !busy) {
@@ -235,16 +245,26 @@ export function ConfirmDialog({
         onCancel();
       }
       if (event.key === 'Tab' && dialogRef.current) {
-        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled)'));
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled)'),
+        );
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
     document.addEventListener('keydown', handleKeyDown);
-    return () => { document.removeEventListener('keydown', handleKeyDown); previousFocus?.focus(); };
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
   }, [open, busy, onCancel]);
 
   if (!open) return null;
@@ -256,7 +276,10 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="saic-confirm-title"
     >
-      <div ref={dialogRef} className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
+      <div
+        ref={dialogRef}
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg"
+      >
         <h2 id="saic-confirm-title" className="text-base font-semibold text-slate-900">
           {title}
         </h2>

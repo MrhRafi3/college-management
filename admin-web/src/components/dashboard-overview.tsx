@@ -219,7 +219,9 @@ export function DashboardOverview() {
                     </p>
                   </div>
                   <time className="text-slate-500" dateTime={entry.createdAt}>
-                    {new Date(entry.createdAt).toLocaleString(undefined, { timeZone: 'Asia/Dhaka' })}
+                    {new Date(entry.createdAt).toLocaleString(undefined, {
+                      timeZone: 'Asia/Dhaka',
+                    })}
                   </time>
                 </li>
               ))}
@@ -257,7 +259,7 @@ export function DashboardOverview() {
                 className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Calendar className="h-4 w-4" aria-hidden="true" />
-              <span>View Class Routine</span>
+                <span>View Class Routine</span>
               </Link>
             </div>
           </section>

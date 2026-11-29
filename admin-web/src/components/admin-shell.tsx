@@ -240,7 +240,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="flex h-16 items-center justify-between border-b border-[var(--saic-border)] px-5">
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#65783d] text-white shadow-sm"><GraduationCap className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#65783d] text-white shadow-sm">
+                  <GraduationCap className="h-5 w-5" aria-hidden="true" />
+                </span>
                 <div>
                   <p className="text-sm font-semibold tracking-tight text-slate-900">SAIC CAMPUS</p>
                   <p className="text-xs text-slate-500">Administration</p>
