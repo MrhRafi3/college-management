@@ -44,9 +44,14 @@ class TeacherHomeScreen extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final assignmentsAsync = ref.watch(teacherAssignmentsProvider);
     final routineAsync = ref.watch(teacherRoutineProvider);
-    final unreadCount =
-        ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
     final scheme = Theme.of(context).colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = screenWidth > 1152
+        ? (screenWidth - 1120) / 2 + SaicSpacing.md
+        : screenWidth >= 760
+        ? SaicSpacing.xl
+        : SaicSpacing.md;
     final canGradeExams =
         authState.user?.permissions.contains(AppPermissions.assignmentGrade) ??
         false;
@@ -68,7 +73,10 @@ class TeacherHomeScreen extends ConsumerWidget {
             await ref.read(teacherAssignmentsProvider.future);
           },
           child: ListView(
-            padding: const EdgeInsets.all(SaicSpacing.md),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: SaicSpacing.md,
+            ),
             children: [
               SaicSurfaceCard(
                 child: Column(

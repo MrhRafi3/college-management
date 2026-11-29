@@ -66,6 +66,34 @@ button[class~="bg-slate-900"]:hover, a[class~="bg-slate-900"]:hover {
   background-color: #566833;
 }
 
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--saic-ink);
+  font-variant-numeric: tabular-nums;
+}
+thead { background: var(--saic-surface-subtle); }
+th {
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--saic-border);
+  color: var(--saic-ink-muted);
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .035em;
+  text-align: left;
+  white-space: nowrap;
+}
+td {
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--saic-border);
+  font-size: .8rem;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background-color: rgba(232, 237, 220, .38); }
+
 input, select, textarea {
   border-color: var(--saic-border-strong);
   border-radius: .7rem;
@@ -78,4 +106,10 @@ input:focus, select:focus, textarea:focus {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+@media (max-width: 640px) {
+  th, td { padding: .7rem .65rem; }
+  th { font-size: .65rem; }
+  td { font-size: .75rem; }
 }

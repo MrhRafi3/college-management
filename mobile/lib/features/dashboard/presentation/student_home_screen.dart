@@ -64,10 +64,15 @@ class StudentHomeScreen extends ConsumerWidget {
     final noticesAsync = ref.watch(studentNoticesProvider);
     final assignmentsAsync = ref.watch(studentAssignmentsProvider);
     final resultsAsync = ref.watch(studentResultsProvider);
-    final unreadCount =
-        ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
     final scheme = Theme.of(context).colorScheme;
     final todayDay = _todayWeekdayEnum();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = screenWidth > 1152
+        ? (screenWidth - 1120) / 2 + SaicSpacing.md
+        : screenWidth >= 760
+        ? SaicSpacing.xl
+        : SaicSpacing.md;
 
     return Scaffold(
       appBar: SaicPortalAppBar(
@@ -89,7 +94,10 @@ class StudentHomeScreen extends ConsumerWidget {
             await ref.read(studentOverviewProvider.future);
           },
           child: ListView(
-            padding: const EdgeInsets.all(SaicSpacing.md),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: SaicSpacing.md,
+            ),
             children: [
               SaicSurfaceCard(
                 child: Column(
@@ -173,45 +181,47 @@ class StudentHomeScreen extends ConsumerWidget {
 
               SaicSectionHeader(title: l10n.quickActionsTitle),
               const SizedBox(height: SaicSpacing.xs),
-              GridView.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: SaicSpacing.xs,
-                crossAxisSpacing: SaicSpacing.xs,
-                childAspectRatio: 2.35,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _QuickNavTile(
-                    icon: Icons.calendar_today_outlined,
-                    label: l10n.routineTabLabel,
-                    onTap: () => context.go('/student/routine'),
-                  ),
-                  _QuickNavTile(
-                    icon: Icons.fact_check_outlined,
-                    label: l10n.attendanceOverviewTitle,
-                    onTap: () => context.push('/student/attendance'),
-                  ),
-                  _QuickNavTile(
-                    icon: Icons.assignment_outlined,
-                    label: l10n.assignmentsTitle,
-                    onTap: () => context.push('/student/assignments'),
-                  ),
-                  _QuickNavTile(
-                    icon: Icons.grading_outlined,
-                    label: l10n.examResultsTitle,
-                    onTap: () => context.push('/student/results'),
-                  ),
-                  _QuickNavTile(
-                    icon: Icons.event_available_outlined,
-                    label: l10n.examScheduleTitle,
-                    onTap: () => context.push('/student/exams'),
-                  ),
-                  _QuickNavTile(
-                    icon: Icons.people_outline,
-                    label: l10n.teacherDirectoryTitle,
-                    onTap: () => context.push('/student/teachers'),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) => GridView.count(
+                  crossAxisCount: constraints.maxWidth >= 840 ? 3 : 2,
+                  mainAxisSpacing: SaicSpacing.sm,
+                  crossAxisSpacing: SaicSpacing.sm,
+                  childAspectRatio: constraints.maxWidth >= 840 ? 2.8 : 2.5,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _QuickNavTile(
+                      icon: Icons.calendar_today_outlined,
+                      label: l10n.routineTabLabel,
+                      onTap: () => context.go('/student/routine'),
+                    ),
+                    _QuickNavTile(
+                      icon: Icons.fact_check_outlined,
+                      label: l10n.attendanceOverviewTitle,
+                      onTap: () => context.push('/student/attendance'),
+                    ),
+                    _QuickNavTile(
+                      icon: Icons.assignment_outlined,
+                      label: l10n.assignmentsTitle,
+                      onTap: () => context.push('/student/assignments'),
+                    ),
+                    _QuickNavTile(
+                      icon: Icons.grading_outlined,
+                      label: l10n.examResultsTitle,
+                      onTap: () => context.push('/student/results'),
+                    ),
+                    _QuickNavTile(
+                      icon: Icons.event_available_outlined,
+                      label: l10n.examScheduleTitle,
+                      onTap: () => context.push('/student/exams'),
+                    ),
+                    _QuickNavTile(
+                      icon: Icons.people_outline,
+                      label: l10n.teacherDirectoryTitle,
+                      onTap: () => context.push('/student/teachers'),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: SaicSpacing.lg),
 
@@ -510,13 +520,18 @@ class _QuickNavTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SaicSurfaceCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: SaicSpacing.sm,
-        vertical: SaicSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: SaicSpacing.sm),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: scheme.primary),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(SaicRadius.sm),
+            ),
+            child: Icon(icon, size: 19, color: scheme.primary),
+          ),
           const SizedBox(width: SaicSpacing.xs),
           Expanded(
             child: Text(
@@ -526,6 +541,11 @@ class _QuickNavTile extends StatelessWidget {
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
+          ),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: scheme.onSurfaceVariant,
           ),
         ],
       ),
