@@ -25,6 +25,7 @@ import {
   type AcademicOverviewPayload,
   type AdminStudentsResponse,
   type AuditLogEntry,
+  type NoticeItem,
   type TeacherListItem,
 } from '@/lib/proxy-client';
 
@@ -36,19 +37,25 @@ interface DashboardMetricsState {
   departmentsCount: number | null;
   auditLogs: AuditLogEntry[];
   auditRestricted: boolean;
+  notices: NoticeItem[];
+  noticesRestricted: boolean;
+  noticesError: string | null;
   errorMessage: string | null;
 }
 
 export function DashboardOverview() {
   const { authenticated, sessionChecked, hasPermission } = useAdminSession();
   const [state, setState] = useState<DashboardMetricsState>({
-    loading: false,
+    loading: true,
     studentSummary: null,
     teacherCount: null,
     programsCount: null,
     departmentsCount: null,
     auditLogs: [],
     auditRestricted: false,
+    notices: [],
+    noticesRestricted: false,
+    noticesError: null,
     errorMessage: null,
   });
 
@@ -71,13 +78,20 @@ export function DashboardOverview() {
       hasPermission('audit.read')
         ? proxyFetch<AuditLogEntry[]>('admin/audit-logs?limit=8')
         : Promise.resolve(null),
-    ]).then(([studentsRes, teachersRes, academicsRes, auditRes]) => {
+      hasPermission('notice.publish')
+        ? proxyFetch<NoticeItem[]>('admin/notices')
+        : Promise.resolve(null),
+    ]).then(([studentsRes, teachersRes, academicsRes, auditRes, noticesRes]) => {
       if (cancelled) return;
 
       const auditForbidden =
         auditRes !== null &&
         !auditRes.success &&
         (auditRes.error.code === 'FORBIDDEN' || auditRes.error.code === 'HTTP_403');
+      const noticesForbidden =
+        noticesRes !== null &&
+        !noticesRes.success &&
+        (noticesRes.error.code === 'FORBIDDEN' || noticesRes.error.code === 'HTTP_403');
 
       setState({
         loading: false,
@@ -87,6 +101,12 @@ export function DashboardOverview() {
         departmentsCount: academicsRes?.success ? academicsRes.data.departments.length : null,
         auditLogs: auditRes?.success ? auditRes.data : [],
         auditRestricted: auditForbidden || !hasPermission('audit.read'),
+        notices: noticesRes?.success ? noticesRes.data : [],
+        noticesRestricted: noticesForbidden || !hasPermission('notice.publish'),
+        noticesError:
+          noticesRes && !noticesRes.success && !noticesForbidden
+            ? noticesRes.error.message
+            : null,
         errorMessage:
           studentsRes && !studentsRes.success && studentsRes.error.code !== 'HTTP_403'
             ? studentsRes.error.message
@@ -274,11 +294,16 @@ export function DashboardOverview() {
                 Manage
               </Link>
             </div>
-            <p className="mt-2 text-xs text-slate-600">
-              Publish and target institutional, department, or cohort notices from the Notices
-              module.
-            </p>
             <div className="mt-3">
+              {state.loading ? (
+                <LoadingSkeleton rows={2} />
+              ) : state.noticesError ? (
+                <p role="alert" className="text-sm text-red-700">{state.noticesError}</p>
+              ) : state.noticesRestricted ? (
+                <p className="text-sm text-slate-600">
+                  Notice activity requires <code>notice.publish</code> permission.
+                </p>
+              ) : state.notices.length === 0 ? (
               <EmptyState
                 icon={<FileText className="h-6 w-6" aria-hidden="true" />}
                 title="Open Notice Board"
@@ -292,6 +317,30 @@ export function DashboardOverview() {
                   </Link>
                 }
               />
+              ) : (
+                <ul className="divide-y divide-[var(--saic-border)]">
+                  {state.notices.slice(0, 3).map((notice) => (
+                    <li key={notice.id}>
+                      <Link
+                        href="/notices"
+                        className="flex min-h-14 items-center justify-between gap-3 py-2 transition-colors hover:text-[var(--saic-sage-dark)]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-slate-800">
+                            {notice.title}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            {new Date(notice.createdAt).toLocaleDateString(undefined, {
+                              timeZone: 'Asia/Dhaka',
+                            })}
+                          </span>
+                        </span>
+                        <StatusBadge status={notice.status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
         </div>

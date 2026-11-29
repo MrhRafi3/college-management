@@ -179,6 +179,28 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
           { status: 200 },
         );
       }
+      if (url.startsWith('/api/proxy/admin/notices')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: 'notice-1',
+                title: 'Exam schedule published',
+                body: 'The final examination timetable is available.',
+                priority: 'HIGH',
+                status: 'PUBLISHED',
+                audienceType: 'INSTITUTION',
+                targetRole: null,
+                publishedAtUtc: '2026-11-26T10:00:00.000Z',
+                expiresAtUtc: null,
+                createdAt: '2026-11-26T09:00:00.000Z',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
       if (url.startsWith('/api/health')) {
         return new Response(
           JSON.stringify({
@@ -203,7 +225,8 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
     });
     expect(screen.getByText('35 verified • 1 rejected')).toBeInTheDocument();
     expect(screen.getByText('STUDENT_VERIFICATION_APPROVED')).toBeInTheDocument();
-    expect(screen.getByText('Open Notice Board')).toBeInTheDocument();
+    expect(screen.getByText('Exam schedule published')).toBeInTheDocument();
+    expect(screen.getByText('Published')).toBeInTheDocument();
   });
 
   it('StudentsPage loads paginated directory, supports profile inspection, and displays 403 errors cleanly', async () => {
