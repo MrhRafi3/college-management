@@ -22,7 +22,7 @@ describe('Admin Web Phase 2 Portal & Shell UI', () => {
     pushMock.mockReset();
   });
 
-  it('AdminShell renders neutral placeholder branding, Phase 2 nav links, and responsive drawer toggle', async () => {
+  it('AdminShell renders SAIC branding, Phase 2 nav links, and responsive drawer toggle', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: false }), { status: 401 }),
     );
@@ -33,7 +33,7 @@ describe('Admin Web Phase 2 Portal & Shell UI', () => {
       </AdminShell>,
     );
 
-    expect(screen.getByText('SAIC Admin (Placeholder Theme)')).toBeInTheDocument();
+    expect(screen.getByText('SAIC Administration')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Admin navigation' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Verification Queue/i })).toHaveAttribute(
       'href',
@@ -116,13 +116,13 @@ describe('Admin Web Phase 2 Portal & Shell UI', () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText('Email Address'), {
+    fireEvent.change(screen.getByLabelText('Email address'), {
       target: { value: 'admin@saic.edu.example' },
     });
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'StrongPass123!' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In via BFF Session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(

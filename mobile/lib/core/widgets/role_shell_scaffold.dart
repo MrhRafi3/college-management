@@ -42,6 +42,22 @@ class RoleShellScaffold extends StatelessWidget {
             body: Row(
               children: [
                 NavigationRail(
+                  leading: Padding(
+                    padding: const EdgeInsets.only(bottom: 20, top: 12),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.school_rounded,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        size: 22,
+                      ),
+                    ),
+                  ),
                   selectedIndex: navigationShell.currentIndex,
                   onDestinationSelected: _onSelect,
                   labelType: NavigationRailLabelType.all,

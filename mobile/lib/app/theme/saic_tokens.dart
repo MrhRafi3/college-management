@@ -9,6 +9,7 @@ abstract final class SaicSpacing {
   static const double lg = 20;
   static const double xl = 24;
   static const double xxl = 32;
+  static const double xxxl = 48;
 }
 
 /// Consistent corner radius scale.
@@ -17,6 +18,18 @@ abstract final class SaicRadius {
   static const double md = 12;
   static const double lg = 16;
   static const double pill = 999;
+}
+
+/// SAIC visual identity colors, kept here so every mobile module shares one palette.
+abstract final class SaicPalette {
+  static const sage = Color(0xFF8D9F5E);
+  static const sageDark = Color(0xFF65783D);
+  static const sageSoft = Color(0xFFE8EDDC);
+  static const yellow = Color(0xFFFEC868);
+  static const brown = Color(0xFF473C33);
+  static const mutedBrown = Color(0xFF756B61);
+  static const ivory = Color(0xFFFBF8ED);
+  static const softBorder = Color(0x1A473C33);
 }
 
 enum SaicTone { neutral, info, success, warning, danger }
@@ -34,8 +47,7 @@ class SaicToneColors {
   final Color foreground;
 }
 
-/// Semantic surface/foreground tokens supporting both light and dark themes
-/// while preserving the neutral slate placeholder palette (SRS §10.1).
+/// Semantic surface/foreground tokens supporting both light and dark themes.
 abstract final class SaicSemanticColors {
   static SaicToneColors resolve(BuildContext context, SaicTone tone) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -46,9 +58,9 @@ abstract final class SaicSemanticColors {
         return SaicToneColors(
           background: isDark
               ? scheme.surfaceContainerHigh
-              : const Color(0xFFF1F5F9),
-          border: isDark ? scheme.outlineVariant : const Color(0xFFCBD5E1),
-          foreground: isDark ? scheme.onSurface : const Color(0xFF334155),
+              : SaicPalette.sageSoft,
+          border: isDark ? scheme.outlineVariant : SaicPalette.softBorder,
+          foreground: isDark ? scheme.onSurface : SaicPalette.brown,
         );
       case SaicTone.info:
         return SaicToneColors(

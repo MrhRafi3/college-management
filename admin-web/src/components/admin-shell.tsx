@@ -245,14 +245,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         <aside
           aria-label="Primary sidebar"
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--saic-border)] bg-[var(--saic-surface)] transition-transform duration-150 lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--saic-border)] bg-[#fbf8ed]/90 shadow-[8px_0_30px_rgba(71,60,51,.04)] backdrop-blur-xl transition-transform duration-150 lg:static lg:translate-x-0 ${
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <div className="flex h-16 items-center justify-between border-b border-[var(--saic-border)] px-5">
             <div>
-              <p className="text-sm font-semibold tracking-tight text-slate-900">SAIC Admin</p>
-              <p className="text-xs text-slate-500">Institutional Portal</p>
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#65783d] text-white shadow-sm"><GraduationCap className="h-5 w-5" aria-hidden="true" /></span>
+                <div>
+                  <p className="text-sm font-semibold tracking-tight text-slate-900">SAIC CAMPUS</p>
+                  <p className="text-xs text-slate-500">Administration</p>
+                </div>
+              </div>
             </div>
             <button
               type="button"
@@ -289,7 +294,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         onClick={() => setDrawerOpen(false)}
                         className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                           isCurrent
-                            ? 'bg-slate-900 text-white'
+                            ? 'bg-[#65783d] text-white shadow-sm'
                             : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                         }`}
                       >
@@ -300,7 +305,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         <span
                           className={`rounded px-1.5 py-0.5 text-[11px] ${
                             isCurrent
-                              ? 'bg-slate-700 text-slate-200'
+                              ? 'bg-white/15 text-white/85'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -314,13 +319,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div className="border-t border-[var(--saic-border)] p-4 text-xs text-slate-500">
-            Neutral placeholder UI pending official SAIC Institute brand assets.
+          <div className="border-t border-[var(--saic-border)] p-4 text-xs leading-5 text-slate-500">
+            SAIC Institute of Management and Technology
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 items-center justify-between border-b border-[var(--saic-border)] bg-[var(--saic-surface)] px-4 sm:px-6">
+          <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[var(--saic-border)] bg-[#fbf8ed]/85 px-4 backdrop-blur-xl sm:px-6">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -332,7 +337,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                SAIC Admin (Placeholder Theme)
+                SAIC Administration
               </span>
             </div>
 
