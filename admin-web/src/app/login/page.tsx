@@ -62,13 +62,13 @@ export default function LoginPage() {
 
       setFeedback({
         kind: 'success',
-        text: 'Session established via HTTP-only cookie proxy.',
+        text: 'Signed in. Opening your workspace…',
       });
       router.push('/verifications');
     } catch {
       setFeedback({
         kind: 'error',
-        text: 'Unable to reach /api/auth/login BFF route.',
+        text: 'We could not connect. Check your connection and try again.',
       });
     } finally {
       setSubmitting(false);
@@ -107,7 +107,7 @@ export default function LoginPage() {
             <p className="mt-2 text-sm leading-6 text-[var(--saic-ink-muted)]">Sign in to continue to your administration workspace.</p>
           </div>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
             <div>
               <label htmlFor="admin-email" className="block text-sm font-medium text-[var(--saic-brown)]">Email address</label>
               <input id="admin-email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@saic.edu" className="mt-2 block w-full rounded-xl border bg-white/80 px-4 py-3 text-sm text-[var(--saic-brown)] placeholder:text-[#a79d92]" />
@@ -122,7 +122,8 @@ export default function LoginPage() {
 
           {feedback && (
             <div
-              role="alert"
+                role={feedback.kind === 'error' ? 'alert' : 'status'}
+                aria-live={feedback.kind === 'error' ? 'assertive' : 'polite'}
               className={`rounded-lg border px-3 py-2 text-sm ${
                 feedback.kind === 'error'
                   ? 'border-red-200 bg-red-50 text-red-800'

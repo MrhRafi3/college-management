@@ -546,7 +546,11 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { passwordHash: nextHash },
+        data: { passwordHash: nextHash, tokenVersion: { increment: 1 } },
+      });
+      await tx.refreshSession.updateMany({
+        where: { userId: user.id, revokedAtUtc: null },
+        data: { revokedAtUtc: new Date(), revokedReason: 'PASSWORD_CHANGED' },
       });
 
       await this.auditService.record(

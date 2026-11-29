@@ -27,7 +27,6 @@ import { proxyFetch, type AuthMePayload } from '@/lib/proxy-client';
 interface NavItem {
   label: string;
   href: string;
-  badge: string;
   section: 'core' | 'operations' | 'admin';
   requiredPermission?: string;
   icon:
@@ -46,11 +45,10 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', href: '/', badge: 'Core', section: 'core', icon: 'activity' },
+  { label: 'Overview', href: '/dashboard', section: 'core', icon: 'activity' },
   {
     label: 'Students',
     href: '/students',
-    badge: 'Live',
     section: 'core',
     requiredPermission: 'student.verify',
     icon: 'students',
@@ -58,7 +56,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Verification Queue',
     href: '/verifications',
-    badge: 'Live',
     section: 'core',
     requiredPermission: 'student.verify',
     icon: 'verify',
@@ -66,7 +63,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Teachers',
     href: '/teachers',
-    badge: 'Live',
     section: 'core',
     requiredPermission: 'teacher.manage',
     icon: 'teachers',
@@ -74,7 +70,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Academics',
     href: '/academics',
-    badge: 'Live',
     section: 'core',
     requiredPermission: 'academic.structure.manage',
     icon: 'academics',
@@ -82,49 +77,42 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Routine',
     href: '/routine',
-    badge: 'Live',
     section: 'operations',
     icon: 'routine',
   },
   {
     label: 'Notices',
     href: '/notices',
-    badge: 'Live',
     section: 'operations',
     icon: 'notices',
   },
   {
     label: 'Attendance',
     href: '/attendance',
-    badge: 'Live',
     section: 'operations',
     icon: 'attendance',
   },
   {
     label: 'Assignments',
     href: '/assignments',
-    badge: 'Live',
     section: 'operations',
     icon: 'assignments',
   },
   {
     label: 'Results',
     href: '/results',
-    badge: 'Live',
     section: 'operations',
     icon: 'results',
   },
   {
     label: 'Reports',
     href: '/reports',
-    badge: 'Shell',
     section: 'admin',
     icon: 'reports',
   },
   {
     label: 'Settings',
     href: '/settings',
-    badge: 'Shell',
     section: 'admin',
     icon: 'settings',
   },
@@ -292,24 +280,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         key={item.label}
                         href={item.href}
                         onClick={() => setDrawerOpen(false)}
-                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        aria-current={isCurrent ? 'page' : undefined}
+                        className={`flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                           isCurrent
-                            ? 'bg-[#65783d] text-white shadow-sm'
+                            ? 'border-l-2 border-[#65783d] bg-[#e8eddc] text-[#473c33]'
                             : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                         }`}
                       >
                         <span className="flex items-center gap-2.5">
                           <NavIcon icon={item.icon} />
                           <span>{item.label}</span>
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[11px] ${
-                            isCurrent
-                              ? 'bg-white/15 text-white/85'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {item.badge}
                         </span>
                       </Link>
                     );

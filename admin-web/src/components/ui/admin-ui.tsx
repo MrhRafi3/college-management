@@ -2,7 +2,7 @@
 
 import { AlertCircle, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 export interface BreadcrumbItem {
   label: string;
@@ -71,7 +71,7 @@ export function StatCard({
   icon?: ReactNode;
 }) {
   const inner = (
-    <div className="flex h-full flex-col justify-between rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5 shadow-xs transition-colors hover:border-slate-300">
+    <div className={`flex h-full flex-col justify-between rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5 shadow-xs ${href ? 'transition-colors hover:border-slate-300' : ''}`}>
       <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600">
         <span>{label}</span>
         {icon}
@@ -95,6 +95,11 @@ export function StatCard({
 
 export function StatusBadge({ status }: { status: string }) {
   const normalized = status.toUpperCase();
+  const label = normalized
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
   let toneClass = 'border-slate-200 bg-slate-100 text-slate-700';
 
   if (
@@ -122,7 +127,7 @@ export function StatusBadge({ status }: { status: string }) {
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneClass}`}
     >
-      {status}
+      {label}
     </span>
   );
 }
@@ -172,10 +177,10 @@ export function PaginationControls({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--saic-border)] px-5 py-3 text-xs text-slate-600">
-      <span>
-        Page <strong>{page}</strong> of <strong>{totalPages}</strong> ({total} total)
+      <span aria-live="polite" aria-atomic="true">
+        {total === 0 ? 'No records' : <>Page <strong>{page}</strong> of <strong>{Math.max(1, totalPages)}</strong> ({total} total)</>}
       </span>
-      <div className="flex items-center gap-2">
+      <nav aria-label="Pagination" className="flex items-center gap-2">
         <button
           type="button"
           disabled={page <= 1}
@@ -194,7 +199,7 @@ export function PaginationControls({
           <span>Next</span>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
-      </div>
+      </nav>
     </div>
   );
 }
@@ -218,6 +223,30 @@ export function ConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cancelRef.current?.focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !busy) {
+        event.preventDefault();
+        onCancel();
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled)'));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => { document.removeEventListener('keydown', handleKeyDown); previousFocus?.focus(); };
+  }, [open, busy, onCancel]);
+
   if (!open) return null;
 
   return (
@@ -227,13 +256,14 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="saic-confirm-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
+      <div ref={dialogRef} className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
         <h2 id="saic-confirm-title" className="text-base font-semibold text-slate-900">
           {title}
         </h2>
         <p className="mt-2 text-sm text-slate-600">{message}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button
+            ref={cancelRef}
             type="button"
             disabled={busy}
             onClick={onCancel}
