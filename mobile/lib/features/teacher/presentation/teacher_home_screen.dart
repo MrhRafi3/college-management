@@ -278,9 +278,10 @@ class TeacherHomeScreen extends ConsumerWidget {
                                 );
                         },
                         loading: () => const LinearProgressIndicator(),
-                        error: (err, st) => SaicSurfaceCard(
-                          onTap: () => context.go('/teacher/routine'),
-                          child: Text(l10n.routineEmptyTitle),
+                        error: (err, _) => SaicErrorState(
+                          message: err.toString(),
+                          retryLabel: l10n.retryButton,
+                          onRetry: () => ref.invalidate(teacherRoutineProvider),
                         ),
                       ),
                       const SizedBox(height: SaicSpacing.lg),

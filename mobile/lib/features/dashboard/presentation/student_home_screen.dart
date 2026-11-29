@@ -294,9 +294,10 @@ class StudentHomeScreen extends ConsumerWidget {
                   );
                 },
                 loading: () => const LinearProgressIndicator(),
-                error: (err, st) => SaicSurfaceCard(
-                  onTap: () => context.go('/student/routine'),
-                  child: Text(l10n.routineEmptyTitle),
+                error: (err, _) => SaicErrorState(
+                  message: err.toString(),
+                  retryLabel: l10n.retryButton,
+                  onRetry: () => ref.invalidate(studentRoutineProvider),
                 ),
               ),
               const SizedBox(height: SaicSpacing.lg),
@@ -376,8 +377,12 @@ class StudentHomeScreen extends ConsumerWidget {
                       : null,
                   onTap: () => context.push('/student/results'),
                 ),
-                loading: () => const SizedBox.shrink(),
-                error: (err, st) => const SizedBox.shrink(),
+                loading: () => const LinearProgressIndicator(minHeight: 2),
+                error: (err, _) => SaicErrorState(
+                  message: err.toString(),
+                  retryLabel: l10n.retryButton,
+                  onRetry: () => ref.invalidate(studentResultsProvider),
+                ),
               ),
               const SizedBox(height: SaicSpacing.lg),
 
@@ -504,9 +509,10 @@ class StudentHomeScreen extends ConsumerWidget {
                         );
                 },
                 loading: () => const LinearProgressIndicator(),
-                error: (err, st) => SaicSurfaceCard(
-                  onTap: () => context.go('/student/notices'),
-                  child: Text(l10n.noticesEmptyTitle),
+                error: (err, _) => SaicErrorState(
+                  message: err.toString(),
+                  retryLabel: l10n.retryButton,
+                  onRetry: () => ref.invalidate(studentNoticesProvider),
                 ),
               ),
             ],
