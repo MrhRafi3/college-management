@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from '../app/dashboard/page';
+import AttendancePage from '../app/attendance/page';
 import RoutinePage from '../app/routine/page';
 import StudentsPage from '../app/students/page';
 import VerificationsPage from '../app/verifications/page';
@@ -353,6 +354,61 @@ describe('Admin Web Phase 3 Dashboard, Navigation & Module Foundations', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'View Profile' }));
     expect(screen.getByText('Diploma Engineering')).toBeInTheDocument();
+  });
+
+  it('AttendancePage retries a failed session list without retaining stale sessions', async () => {
+    let failOnce = true;
+    const sessionRequests: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ success: true, data: { authenticated: true } }), {
+          status: 200,
+        });
+      }
+      if (url.startsWith('/api/proxy/admin/attendance/sessions')) {
+        sessionRequests.push(url);
+        if (failOnce) {
+          failOnce = false;
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: { code: 'HTTP_503', message: 'Attendance service unavailable' },
+            }),
+            { status: 503 },
+          );
+        }
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      }
+      if (url.startsWith('/api/proxy/admin/academics/overview')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              institution: null,
+              programs: [],
+              departments: [],
+              sessions: [],
+              terms: [],
+              batches: [],
+              sections: [],
+              subjects: [],
+              offerings: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    render(<AttendancePage />);
+
+    expect(await screen.findByText('Attendance sessions could not be loaded.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No Attendance Sessions Recorded')).toBeInTheDocument();
+    expect(sessionRequests).toHaveLength(2);
   });
 
   it('VerificationsPage opens confirmation dialog before approving student submission', async () => {

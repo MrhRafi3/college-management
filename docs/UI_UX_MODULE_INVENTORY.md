@@ -1,16 +1,16 @@
 # SAIC CAMPUS UI Module Inventory
 
-**Baseline:** `f4451534efea855e484b163eb41f0ee7e29b63cb` (`main` and `origin/main`).
+**Baseline:** `5d0ee7ac1e8799876c5e464123c9f76227244796` (`main` and `origin/main` at start of this increment).
 This inventory is based on route, component, provider, and test inspection. A desktop login screenshot
-was inspected; protected student pages redirect to sign-in. Student-directory viewport/device
-inspection has not yet been completed; see the final column.
+was inspected; protected student pages redirect to sign-in. Student, teacher, and attendance page
+screenshots at desktop, tablet, and mobile widths have not yet been completed; see the final column.
 
 | Surface / screen | Current quality | Missing interactions or states | Responsive concerns | Priority |
 | --- | --- | --- | --- | --- |
 | Admin overview, shell, route search | Strong foundation: live KPIs, audit events, API notices, keyboard route search | KPI refresh action; broader focus and empty-state QA | Main content is fluid; no screenshot check at desktop/tablet/mobile | P2 |
-| Admin students | Good functional baseline: live search/status/department filters, pagination, profile and enrollment editing | Clear filters, page-change loading, failed-load retry; addressed in this increment | Wide table scrolls; detail panel stacks below table on narrow screens; visual fit NOT VERIFIED | P1 |
-| Admin teachers | Good: provision/invite, offering and permission assignment, local search | Provision/save busy and duplicate-submit feedback; labels for several controls | Dense permission/offering lists; 3-column form collapses; narrow layout NOT VERIFIED | P1 |
-| Admin attendance | Good: summaries, department filter, correction form and confirmation | Search, pagination, and explicit retry after data failure | Record table needs horizontal scrolling; correction form needs narrow-width QA | P2 |
+| Admin students | Good functional baseline: live search/status/department filters, pagination, profile and enrollment editing | Clear filters, page-change loading, and failed-load retry implemented | Wide table scrolls; detail panel stacks below table on narrow screens; visual fit NOT VERIFIED | P1 |
+| Admin teachers | Good: provision/invite, offering and permission assignment, local search | Provision/save duplicate-submit feedback and teacher-list retry implemented; labels for several controls remain | Dense permission/offering lists; 3-column form collapses; narrow layout NOT VERIFIED | P1 |
+| Admin attendance | Good: summaries, department filter, correction form and confirmation | Failed session-list retry implemented; search and pagination are not exposed by the current API-backed screen | Record table needs horizontal scrolling; correction form needs narrow-width QA | P2 |
 | Admin academics | Functional: program/session/term/batch/section/subject/offering creation | Form grouping, per-form validation feedback and empty/error retry | Many forms and selects; vertical length and narrow control widths NOT VERIFIED | P2 |
 | Admin exams and results | Functional: grading scales, exams, components, detail and confirmation flows | Search/sort/paging for exam records; loading feedback for detail requests | Dense forms/detail panel need tablet and phone QA | P2 |
 | Admin assignments | Live assignment and material summaries with status indicators | Filtering, detail actions and retry states are limited | Long list rows need narrow-width QA | P2 |
@@ -36,7 +36,7 @@ inspection has not yet been completed; see the final column.
 
 ## Visual QA
 
-The desktop login page was visually inspected in the local browser. The protected student directory
-was not visually inspected because the route redirected to sign-in. Student-directory desktop,
-tablet, mobile, emulator, and physical-device visual checks remain **NOT VERIFIED**. No Android
-emulator or physical-device layouts were inspected.
+The desktop login page was visually inspected in the local browser. Protected student, teacher, and
+attendance routes were not visually inspected because sign-in is required. These modules' desktop,
+tablet, and mobile visual checks remain **NOT VERIFIED**. No Android emulator or physical-device
+layouts were inspected.

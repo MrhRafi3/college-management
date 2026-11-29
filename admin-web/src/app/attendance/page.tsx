@@ -30,6 +30,7 @@ export default function AttendancePage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [sessionsLoadError, setSessionsLoadError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const loadSessions = useCallback(async (deptId: string) => {
@@ -38,7 +39,10 @@ export default function AttendancePage() {
     const res = await proxyFetch<AttendanceSessionSummary[]>(`admin/attendance/sessions${query}`);
     if (res.success) {
       setSessions(res.data);
+      setSessionsLoadError(null);
     } else {
+      setSessions([]);
+      setSessionsLoadError(res.error.message);
       setBanner({ kind: 'error', text: res.error.message });
     }
     setLoading(false);
@@ -52,7 +56,11 @@ export default function AttendancePage() {
     ]).then(([sRes, aRes]) => {
       if (!active) return;
       if (sRes.success) setSessions(sRes.data);
-      else setBanner({ kind: 'error', text: sRes.error.message });
+      else {
+        setSessions([]);
+        setSessionsLoadError(sRes.error.message);
+        setBanner({ kind: 'error', text: sRes.error.message });
+      }
       if (aRes.success) setOverview(aRes.data);
       setLoading(false);
     });
@@ -146,7 +154,10 @@ export default function AttendancePage() {
         {banner && <ErrorBanner kind={banner.kind} message={banner.text} />}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] lg:col-span-7">
+          <section
+            aria-busy={loading}
+            className="rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] lg:col-span-7"
+          >
             <div className="border-b border-[var(--saic-border)] px-5 py-3.5">
               <h2 className="text-sm font-semibold text-slate-900">
                 Attendance Sessions ({sessions.length})
@@ -154,6 +165,20 @@ export default function AttendancePage() {
             </div>
             {loading ? (
               <LoadingSkeleton rows={4} />
+            ) : sessionsLoadError ? (
+              <div className="space-y-3 p-5" role="status">
+                <p className="text-sm text-slate-600">Attendance sessions could not be loaded.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBanner(null);
+                    void loadSessions(departmentFilter);
+                  }}
+                  className="rounded-lg border border-[var(--saic-border)] bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  Try again
+                </button>
+              </div>
             ) : sessions.length === 0 ? (
               <div className="p-5">
                 <EmptyState

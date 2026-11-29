@@ -26,6 +26,9 @@ export default function TeachersPage() {
   const [teachers, setTeachers] = useState<TeacherListItem[]>([]);
   const [overview, setOverview] = useState<AcademicOverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [provisioning, setProvisioning] = useState(false);
+  const [savingScope, setSavingScope] = useState(false);
+  const [teacherLoadError, setTeacherLoadError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [latestInviteToken, setLatestInviteToken] = useState<string | null>(null);
 
@@ -65,12 +68,19 @@ export default function TeachersPage() {
       proxyFetch<TeacherListItem[]>('admin/teachers'),
       proxyFetch<AcademicOverviewPayload>('admin/academics/overview'),
     ]);
-    if (tRes.success) setTeachers(tRes.data);
+    if (tRes.success) {
+      setTeachers(tRes.data);
+      setTeacherLoadError(null);
+    } else {
+      setTeachers([]);
+      setTeacherLoadError(tRes.error.message);
+    }
     if (aRes.success) {
       setOverview(aRes.data);
       setDepartmentId((prev) => prev || aRes.data.departments[0]?.id || '');
     }
     if (!tRes.success) setBanner({ kind: 'error', text: tRes.error.message });
+    else if (!aRes.success) setBanner({ kind: 'error', text: aRes.error.message });
     setLoading(false);
   }, []);
 
@@ -82,11 +92,17 @@ export default function TeachersPage() {
     ]).then(([tRes, aRes]) => {
       if (!active) return;
       if (tRes.success) setTeachers(tRes.data);
+      else {
+        setTeachers([]);
+        setTeacherLoadError(tRes.error.message);
+        setBanner({ kind: 'error', text: tRes.error.message });
+      }
       if (aRes.success) {
         setOverview(aRes.data);
         setDepartmentId((prev) => prev || aRes.data.departments[0]?.id || '');
+      } else if (tRes.success) {
+        setBanner({ kind: 'error', text: aRes.error.message });
       }
-      if (!tRes.success) setBanner({ kind: 'error', text: tRes.error.message });
       setLoading(false);
     });
     return () => {
@@ -100,6 +116,8 @@ export default function TeachersPage() {
 
   async function handleProvision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (provisioning) return;
+    setProvisioning(true);
     setBanner(null);
     setLatestInviteToken(null);
 
@@ -120,6 +138,7 @@ export default function TeachersPage() {
 
     if (!res.success) {
       setBanner({ kind: 'error', text: res.error.message });
+      setProvisioning(false);
       return;
     }
 
@@ -133,10 +152,12 @@ export default function TeachersPage() {
     setSelectedOfferings([]);
     setBanner({ kind: 'success', text: 'Teacher account provisioned successfully.' });
     await loadData();
+    setProvisioning(false);
   }
 
   async function saveTeacherUpdates() {
-    if (!editingTeacher) return;
+    if (!editingTeacher || savingScope) return;
+    setSavingScope(true);
     setBanner(null);
 
     const [aRes, pRes] = await Promise.all([
@@ -152,10 +173,12 @@ export default function TeachersPage() {
 
     if (!aRes.success) {
       setBanner({ kind: 'error', text: aRes.error.message });
+      setSavingScope(false);
       return;
     }
     if (!pRes.success) {
       setBanner({ kind: 'error', text: pRes.error.message });
+      setSavingScope(false);
       return;
     }
 
@@ -165,6 +188,7 @@ export default function TeachersPage() {
     });
     setEditingTeacher(null);
     await loadData();
+    setSavingScope(false);
   }
 
   return (
@@ -303,9 +327,10 @@ export default function TeachersPage() {
 
           <button
             type="submit"
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+            disabled={provisioning || loading || !departmentId}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Provision Teacher
+            {provisioning ? 'Provisioning…' : 'Provision Teacher'}
           </button>
         </form>
 
@@ -346,10 +371,11 @@ export default function TeachersPage() {
             <div className="flex gap-2">
               <button
                 type="button"
+                disabled={savingScope}
                 onClick={() => void saveTeacherUpdates()}
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Save Assignments &amp; Permissions
+                {savingScope ? 'Saving…' : 'Save Assignments & Permissions'}
               </button>
               <button
                 type="button"
@@ -368,12 +394,29 @@ export default function TeachersPage() {
           searchPlaceholder="Filter faculty by name, email, department, or designation..."
         />
 
-        <section className="rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5">
+        <section
+          aria-busy={loading}
+          className="rounded-xl border border-[var(--saic-border)] bg-[var(--saic-surface)] p-5"
+        >
           <h2 className="text-sm font-semibold text-slate-900">
             Faculty Directory ({filteredTeachers.length})
           </h2>
           {loading ? (
             <LoadingSkeleton rows={4} />
+          ) : teacherLoadError ? (
+            <div className="mt-3 space-y-3" role="status">
+              <p className="text-sm text-slate-600">Teacher directory could not be loaded.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setBanner(null);
+                  void loadData();
+                }}
+                className="rounded-lg border border-[var(--saic-border)] bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Try again
+              </button>
+            </div>
           ) : filteredTeachers.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">No matching teacher accounts found.</p>
           ) : (
