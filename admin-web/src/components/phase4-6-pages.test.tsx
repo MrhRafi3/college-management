@@ -157,10 +157,13 @@ describe('Phase 4–6 Admin Web Pages', () => {
       expect(screen.getByText('Amina Rahman')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/Reason for modifying submitted attendance/i), {
-      target: { value: 'Verified medical leave certificate' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Audited Correction' }));
+    fireEvent.change(
+      screen.getByPlaceholderText(/Explain why this session requires a correction/i),
+      {
+        target: { value: 'Verified medical leave certificate' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Save audited correction/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Correction' }));
 

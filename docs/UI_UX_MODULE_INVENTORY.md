@@ -1,6 +1,6 @@
 # SAIC CAMPUS UI Module Inventory
 
-**Baseline:** `44f70250a25f8a610e18208179f069cf840b727d` (`main` and `origin/main` at start of this increment).
+**Baseline:** `86b0c5c9c1302bb96f62c413eaf797d376f83b2f` (`main` and cached `origin/main` at start of this increment; live remote DNS check was unavailable).
 This inventory is based on route, component, provider, and test inspection. A desktop login screenshot
 was inspected; protected student pages redirect to sign-in. Student, teacher, and attendance page
 screenshots at desktop, tablet, and mobile widths have not yet been completed; see the final column.
@@ -10,7 +10,7 @@ screenshots at desktop, tablet, and mobile widths have not yet been completed; s
 | Admin overview, shell, route search | Strong foundation: live KPIs, audit events, API notices, keyboard route search | KPI refresh action; broader focus and empty-state QA | Main content is fluid; no screenshot check at desktop/tablet/mobile | P2 |
 | Admin students | Premium API-backed summaries, responsive table/card directory, search, status/program/department filters, current-page sorting, profile and enrollment dialog | Refresh, pagination, profile menu (view, copy ID, email, verification route), and enrollment update use existing APIs; no student-create endpoint is exposed | Cards below wide-desktop breakpoint; authenticated desktop/tablet/mobile visual check remains NOT VERIFIED | P1 |
 | Admin teachers | Premium directory cards with API-derived overview, real search/department/status/sort filters, expandable profile details, and focused provisioning/access dialogs | Create, copy invite token, refresh, filter, details, and access updates use existing API-backed actions | Responsive card and dialog layouts implemented; authenticated desktop/tablet/mobile visual check remains NOT VERIFIED | P1 |
-| Admin attendance | Good: summaries, department filter, correction form and confirmation | Failed session-list retry implemented; search and pagination are not exposed by the current API-backed screen | Record table needs horizontal scrolling; correction form needs narrow-width QA | P2 |
+| Admin attendance | Premium oversight workspace with API-derived summaries, sage/ivory composition, responsive session directory, status visualization, and inline detail/audit panel | Department, section, and subject filters use list API; search/date refine latest 100 loaded sessions; refresh/retry, student status edits, reason validation, and confirmed audited correction use existing APIs. API has no date/text query, pagination, or submitted-time selector | Responsive list/detail stacking and narrow forms implemented; authenticated desktop/tablet/mobile visual inspection remains NOT VERIFIED | P1 |
 | Admin academics | Functional: program/session/term/batch/section/subject/offering creation | Form grouping, per-form validation feedback and empty/error retry | Many forms and selects; vertical length and narrow control widths NOT VERIFIED | P2 |
 | Admin exams and results | Functional: grading scales, exams, components, detail and confirmation flows | Search/sort/paging for exam records; loading feedback for detail requests | Dense forms/detail panel need tablet and phone QA | P2 |
 | Admin assignments | Live assignment and material summaries with status indicators | Filtering, detail actions and retry states are limited | Long list rows need narrow-width QA | P2 |
@@ -36,7 +36,7 @@ screenshots at desktop, tablet, and mobile widths have not yet been completed; s
 
 ## Visual QA
 
-The desktop login page was visually inspected in the local browser. Protected student, teacher, and
-attendance routes were not visually inspected because sign-in is required. These modules' desktop,
-tablet, and mobile visual checks remain **NOT VERIFIED**. No Android emulator or physical-device
-layouts were inspected.
+The desktop login page was visually inspected in the local browser during the previous increment.
+Protected student, teacher, and attendance routes were not visually inspected because sign-in is
+required. These modules' desktop, tablet, and mobile visual checks remain **NOT VERIFIED**. No
+Android emulator or physical-device layouts were inspected.
